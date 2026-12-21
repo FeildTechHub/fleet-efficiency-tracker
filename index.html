@@ -643,7 +643,7 @@ function doGet() {
 
   <!-- ==================== MANAGER LOGIN OVERLAY ==================== -->
   <div id="login-overlay" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full max-h-[92vh] overflow-y-auto p-6 space-y-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm">WW</div>
         <div>
@@ -668,6 +668,26 @@ function doGet() {
         <div id="login-error-msg" class="hidden text-[11px] font-bold text-rose-600"></div>
         <button type="submit" id="login-submit-btn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-sm">Sign In</button>
       </form>
+      <details id="login-supabase-config" class="rounded-xl border border-slate-200 bg-slate-50">
+        <summary class="cursor-pointer px-3 py-2.5 text-xs font-extrabold text-slate-800">Configure Supabase</summary>
+        <form onsubmit="handleSaveLoginSupabaseConfig(event)" class="space-y-3 px-3 pb-3 text-xs">
+          <div>
+            <label for="login-supabase-project-url" class="block font-bold text-slate-700 mb-1">Supabase Project URL</label>
+            <input id="login-supabase-project-url" type="url" required value="https://tvsapruzxpbunjsztlrl.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+          </div>
+          <div>
+            <label for="login-supabase-anon-key" class="block font-bold text-slate-700 mb-1">Publishable / Anon Key</label>
+            <input id="login-supabase-anon-key" type="password" required autocomplete="off" placeholder="Enter the publishable / anon key" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+            <p class="mt-1 text-[10px] text-slate-500">Use only a publishable / anon key. Never enter a service-role key.</p>
+          </div>
+          <div>
+            <label for="login-supabase-workspace-id" class="block font-bold text-slate-700 mb-1">Workspace ID</label>
+            <input id="login-supabase-workspace-id" type="text" required value="bv_fridley_v4" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+          </div>
+          <div id="login-supabase-config-status" role="status" aria-live="polite" class="hidden text-[11px] font-bold"></div>
+          <button type="submit" id="login-supabase-config-save-btn" class="w-full py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-extrabold">Save &amp; Check Connection</button>
+        </form>
+      </details>
       <p class="text-[10px] text-slate-400 text-center">Credentials are verified server-side via Supabase Edge Function when configured.</p>
     </div>
   </div>
@@ -684,6 +704,7 @@ function doGet() {
     const STORAGE_KEY = 'bv_fridley_shop_winter_tracker_v4';
     const SESSION_STORAGE_KEY = 'bv_fridley_tracker_session_v1';
     const DEFAULT_WORKSPACE_ID = 'bv_fridley_v4';
+    const DEFAULT_SUPABASE_URL = 'https://tvsapruzxpbunjsztlrl.supabase.co';
 
     function todayISO() {
       return new Date().toISOString().slice(0, 10);
@@ -730,6 +751,7 @@ function doGet() {
     let remoteStateVersion = 0;
     let loadedManagers = [];
     let managersLoadState = 'idle';
+    let managersLoadFailureKind = '';
     const SESSION_TIMEOUT_MS = 8 * 60 * 60 * 1000;
     const SETTINGS_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -889,6 +911,103 @@ function doGet() {
       if (prev && names.includes(prev)) sel.value = prev;
     }
 
+    function renderLoginSupabaseConfig() {
+      const config = state?.syncConfig || {};
+      const projectUrl = document.getElementById('login-supabase-project-url');
+      const anonKey = document.getElementById('login-supabase-anon-key');
+      const workspaceId = document.getElementById('login-supabase-workspace-id');
+      if (projectUrl) projectUrl.value = config.supabaseUrl || DEFAULT_SUPABASE_URL;
+      if (anonKey) anonKey.value = config.supabaseAnonKey || '';
+      if (workspaceId) workspaceId.value = config.workspaceId || DEFAULT_WORKSPACE_ID;
+    }
+
+    function setLoginSupabaseConfigStatus(message, type = 'info') {
+      const status = document.getElementById('login-supabase-config-status');
+      if (!status) return;
+      status.textContent = message;
+      status.className = `text-[11px] font-bold ${type === 'error' ? 'text-rose-700' : type === 'success' ? 'text-emerald-700' : 'text-slate-600'}`;
+    }
+
+    function isSupabaseServiceRoleKey(key) {
+      const value = String(key || '').trim();
+      if (value.toLowerCase().startsWith('sb_secret_')) return true;
+      const payload = value.split('.')[1];
+      if (!payload) return false;
+      try {
+        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+        const decoded = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
+        return JSON.parse(decoded).role === 'service_role';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function persistLoginSupabaseConfig(config) {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      let storedState = {};
+      if (raw) {
+        storedState = JSON.parse(raw);
+        if (!storedState || typeof storedState !== 'object' || Array.isArray(storedState)) {
+          throw new Error('Stored application data is not a valid object.');
+        }
+      }
+      const storedConfig = storedState.syncConfig && typeof storedState.syncConfig === 'object' && !Array.isArray(storedState.syncConfig)
+        ? storedState.syncConfig
+        : {};
+      storedState.syncConfig = Object.assign({}, storedConfig, config);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(storedState));
+      state.syncConfig = Object.assign({}, state?.syncConfig || {}, storedConfig, config);
+    }
+
+    async function handleSaveLoginSupabaseConfig(e) {
+      e.preventDefault();
+      const projectUrl = String(document.getElementById('login-supabase-project-url')?.value || '').trim();
+      const anonKey = String(document.getElementById('login-supabase-anon-key')?.value || '').trim();
+      const workspaceId = String(document.getElementById('login-supabase-workspace-id')?.value || '').trim() || DEFAULT_WORKSPACE_ID;
+      const saveBtn = document.getElementById('login-supabase-config-save-btn');
+
+      if (projectUrl !== DEFAULT_SUPABASE_URL) {
+        setLoginSupabaseConfigStatus(`Only ${DEFAULT_SUPABASE_URL} is accepted.`, 'error');
+        return;
+      }
+      if (!anonKey) {
+        setLoginSupabaseConfigStatus('Enter the publishable / anon key to configure the connection.', 'error');
+        return;
+      }
+      if (isSupabaseServiceRoleKey(anonKey)) {
+        setLoginSupabaseConfigStatus('Service-role keys are not allowed in this client. Use a publishable / anon key.', 'error');
+        return;
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        persistLoginSupabaseConfig({
+          supabaseUrl: DEFAULT_SUPABASE_URL,
+          supabaseAnonKey: anonKey,
+          workspaceId
+        });
+        setLoginSupabaseConfigStatus('Configuration saved locally. Checking active managers...', 'success');
+        await loadActiveManagers(false);
+
+        if (managersLoadState === 'ready') {
+          const count = loadedManagers.length;
+          setLoginSupabaseConfigStatus(`Configuration saved locally. Successfully loaded ${count} active manager${count === 1 ? '' : 's'}.`, 'success');
+        } else if (managersLoadState === 'empty') {
+          setLoginSupabaseConfigStatus('Configuration saved locally. No active managers were found for this workspace.', 'error');
+        } else if (managersLoadFailureKind === 'auth') {
+          setLoginSupabaseConfigStatus('Configuration saved locally, but tracker-sync reported an authentication or permission failure. Check the publishable / anon key and project access.', 'error');
+        } else if (managersLoadFailureKind === 'network') {
+          setLoginSupabaseConfigStatus('Configuration saved locally, but a network connection failure prevented loading managers. Check your connection and retry.', 'error');
+        } else {
+          setLoginSupabaseConfigStatus('Configuration saved locally, but a connection failure prevented loading managers. Retry the connection.', 'error');
+        }
+      } catch (_) {
+        setLoginSupabaseConfigStatus('Could not save configuration in this browser. Existing application data was left unchanged.', 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
     async function loadActiveManagers(silent = false) {
       const errEl = document.getElementById('login-error-msg');
       const submitBtn = document.getElementById('login-submit-btn');
@@ -896,17 +1015,19 @@ function doGet() {
 
       if (!getEdgeFunctionUrl() || !String(state?.syncConfig?.supabaseAnonKey || '').trim()) {
         managersLoadState = 'error';
+        managersLoadFailureKind = 'configuration';
         loadedManagers = [];
         renderLoginEmployeeDropdown();
         if (submitBtn) submitBtn.disabled = true;
         if (errEl) {
-          errEl.textContent = 'Supabase connection is not configured yet. Configure it in Live Sync & Handoff.';
+          errEl.textContent = 'Supabase connection is not configured yet. Configure it below before signing in.';
           errEl.classList.remove('hidden');
         }
         return [];
       }
 
       managersLoadState = 'loading';
+      managersLoadFailureKind = '';
       renderLoginEmployeeDropdown();
       if (submitBtn) submitBtn.disabled = true;
 
@@ -920,6 +1041,7 @@ function doGet() {
         loadedManagers = normalized;
         if (!normalized.length) {
           managersLoadState = 'empty';
+          managersLoadFailureKind = '';
           renderLoginEmployeeDropdown();
           if (submitBtn) submitBtn.disabled = true;
           if (errEl) {
@@ -930,18 +1052,26 @@ function doGet() {
         }
 
         managersLoadState = 'ready';
+        managersLoadFailureKind = '';
         renderLoginEmployeeDropdown();
         if (submitBtn) submitBtn.disabled = false;
         if (errEl && !silent) errEl.classList.add('hidden');
         return normalized;
       } catch (err) {
         managersLoadState = 'error';
+        managersLoadFailureKind = isNetworkFailureError(err)
+          ? 'network'
+          : err?.status === 401 || err?.status === 403
+            ? 'auth'
+            : 'connection';
         loadedManagers = [];
         renderLoginEmployeeDropdown();
         if (submitBtn) submitBtn.disabled = true;
         const friendly = isNetworkFailureError(err)
-          ? 'Unable to reach the server. Check your network connection and try again.'
-          : 'Unable to load active managers right now. Please try again.';
+          ? 'Network connection failed. Check your connection and try again.'
+          : err?.status === 401 || err?.status === 403
+            ? 'Authentication or permission failure while loading managers. Check the Supabase key and project access.'
+            : 'Connection failure while loading active managers. Please retry.';
         if (errEl) {
           errEl.textContent = friendly;
           errEl.classList.remove('hidden');
@@ -959,9 +1089,9 @@ function doGet() {
     }
 
     function getEdgeFunctionUrl() {
-      const base = String(state?.syncConfig?.supabaseUrl || '').trim().replace(/\/+$/, '');
-      if (!base) return '';
-      return `${base}/functions/v1/tracker-sync`;
+      const projectUrl = String(state?.syncConfig?.supabaseUrl || '').trim();
+      if (projectUrl !== DEFAULT_SUPABASE_URL) return '';
+      return `${DEFAULT_SUPABASE_URL}/functions/v1/tracker-sync`;
     }
 
     async function callTrackerSyncEdge(action, payload = {}) {
@@ -969,6 +1099,9 @@ function doGet() {
       const anonKey = String(state?.syncConfig?.supabaseAnonKey || '').trim();
       if (!url || !anonKey) {
         throw new Error('Supabase URL and Publishable/Anon Key are required. Login and admin actions fail closed when unconfigured.');
+      }
+      if (isSupabaseServiceRoleKey(anonKey)) {
+        throw new Error('A service-role key cannot be used by this client.');
       }
       const unauthenticatedActions = new Set(['login', 'list_managers']);
       const headers = {
@@ -2677,10 +2810,20 @@ function doGet() {
     function handleSaveSyncConfig(e) {
       e.preventDefault();
       if (!requireManagerAccess('changing sync or PIN settings')) return;
+      const supabaseUrl = (document.getElementById('supabase-project-url')?.value || '').trim();
+      const supabaseAnonKey = (document.getElementById('supabase-anon-key')?.value || '').trim();
+      if (supabaseUrl && supabaseUrl !== DEFAULT_SUPABASE_URL) {
+        showToast(`Only ${DEFAULT_SUPABASE_URL} is accepted as the Supabase Project URL.`, 'error');
+        return;
+      }
+      if (isSupabaseServiceRoleKey(supabaseAnonKey)) {
+        showToast('Service-role keys are not allowed in this client. Use a publishable / anon key.', 'error');
+        return;
+      }
       state.syncConfig = {
         endpointUrl: (document.getElementById('sync-endpoint-url')?.value || '').trim(),
-        supabaseUrl: (document.getElementById('supabase-project-url')?.value || '').trim().replace(/\/+$/, ''),
-        supabaseAnonKey: (document.getElementById('supabase-anon-key')?.value || '').trim(),
+        supabaseUrl,
+        supabaseAnonKey,
         workspaceId: (document.getElementById('supabase-workspace-id')?.value || '').trim() || DEFAULT_WORKSPACE_ID,
         lastSeenAt: state.syncConfig?.lastSeenAt || nowTimestamp(),
         managerName: (document.getElementById('sync-manager-name')?.value || '').trim(),
@@ -3075,6 +3218,7 @@ function doGet() {
 
     window.addEventListener('DOMContentLoaded', async () => {
       const restored = restoreSessionIfValid();
+      renderLoginSupabaseConfig();
       renderAll();
       if (restored && currentSession?.sessionToken && getEdgeFunctionUrl()) {
         try {
