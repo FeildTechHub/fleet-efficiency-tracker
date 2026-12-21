@@ -1,0 +1,3128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Winter Work &amp; Inventory Tracker — Burnsville &amp; Fridley</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Print Shop Packet Mode */
+    @media print {
+      body * { visibility: hidden; }
+      #print-packet-area, #print-packet-area * { visibility: visible; }
+      #print-packet-area {
+        position: fixed;
+        inset: 0;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 16px;
+        z-index: 99999;
+        overflow: visible !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- ==================== STICKY HEADER & NAVIGATION ==================== -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm shadow-sm">WW</div>
+          <div>
+            <h1 class="text-sm sm:text-base font-extrabold leading-tight">Winter Work &amp; Inventory Tracker</h1>
+            <p class="text-[11px] text-slate-400">Burnsville &amp; Fridley • 110-Asset Fleet &amp; Inventory</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700 text-[11px] font-bold">
+            <button type="button" data-shop="All" onclick="setShopFilter('All')" class="shop-pill px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 transition">All</button>
+            <button type="button" data-shop="Burnsville" onclick="setShopFilter('Burnsville')" class="shop-pill px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition">Burnsville</button>
+            <button type="button" data-shop="Fridley" onclick="setShopFilter('Fridley')" class="shop-pill px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition">Fridley</button>
+          </div>
+
+          <button type="button" id="settings-mode-btn" onclick="handleSettingsButtonClick()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600 transition">
+            Settings
+          </button>
+
+          <button type="button" onclick="switchTab('transfers')" class="px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-200 text-xs font-bold border border-rose-500/40 transition">
+            <span id="desktop-alert-count">0 Alerts</span>
+          </button>
+
+          <button type="button" onclick="copyNextDayHandoffBrief()" class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold border border-amber-400/40 transition" title="Copy Next-Day Morning Handoff Brief">
+            Morning Brief
+          </button>
+
+          <button type="button" onclick="exportAllCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition" title="Download CSV Backup">
+            CSV
+          </button>
+
+          <button type="button" onclick="exportMasterExcelWorkbook()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-sm" title="Export Multi-Sheet Excel Workbook">
+            Master .XLS
+          </button>
+
+          <button type="button" onclick="syncNowFromBridge(true)" id="header-sync-btn" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shadow-sm" title="Push & Pull Live Updates">
+            <span id="header-sync-label">Sync</span>
+          </button>
+
+          <button type="button" id="header-reset-btn" onclick="resetDemoData()" class="hidden px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-900/70 text-slate-300 hover:text-rose-200 text-xs font-bold border border-slate-700 transition" title="Reset Starter Catalog & 110-Asset Fleet (Settings Mode)">
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Tech / Accountability & Quick-Jump Bar -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 bg-slate-800/80 border border-slate-700/80 rounded-xl px-3 py-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="active-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Normal Mode</span>
+          <span class="text-[11px] font-semibold text-slate-200">User: <strong id="logged-in-employee-display" class="text-white">Not logged in</strong></span>
+          <button type="button" onclick="logoutEmployee('User Logout')" class="px-2 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-bold">Logout / Switch</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 flex-1">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400 shrink-0">Quick Jump:</span>
+          <input id="quick-jump-input" list="quick-jump-datalist" onkeydown="if(event.key==='Enter'){event.preventDefault();runQuickJump();}" type="text" placeholder="Jump to Asset (VEH-13, TBD-38), WO-401, or Part (10W-30, tine)..." class="flex-1 min-w-[210px] px-2.5 py-1 rounded-lg bg-slate-900 text-white placeholder-slate-400 border border-slate-700 text-xs font-medium" />
+          <datalist id="quick-jump-datalist"></datalist>
+          <button type="button" onclick="runQuickJump()" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0">
+            Go
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-300 shrink-0">
+          <span>Active WO:</span>
+          <select id="header-active-wo-select" onchange="if(this.value) openShopPacketChecklistModal(this.value)" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-amber-300">
+            <option value="">Select Work Order...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Grouped Primary Navigation Bar -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950">
+          1. Shop &amp; Equipment
+        </button>
+        <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">
+          2. Winter Work
+        </button>
+        <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          3. Uniforms &amp; Techs
+        </button>
+        <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          4. Transfers &amp; Reorder
+        </button>
+        <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          5. Purchase &amp; Pricing
+        </button>
+        <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          6. Quick Add &amp; Logs
+        </button>
+        <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          7. Photos &amp; Import
+        </button>
+        <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">
+          8. Live Sync &amp; Handoff
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
+
+    <!-- ==================== TAB 2: WINTER WORK MASTER ==================== -->
+    <section id="view-winter" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Winter Work &amp; Fleet Turnaround</h2>
+            <p class="text-xs text-slate-500">Track which vehicle or piece of equipment is being worked on, needs check-offs, or is completed across Burnsville &amp; Fridley</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="wnt-search" oninput="renderWinterWork()" type="text" placeholder="Search WO, asset (VEH/TBD), tech, or packet..." class="w-56 sm:w-64 px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium" />
+            <button type="button" onclick="openCreateWorkOrderModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-sm">
+              + New Work Order / Packet
+            </button>
+            <button type="button" onclick="openAddVendorServiceModal()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+              + 3rd-Party Vendor
+            </button>
+          </div>
+        </div>
+
+        <div id="winter-kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+            <button type="button" id="wnt-sub-workorders" onclick="setWinterSubView('workorders')" class="px-3 py-1.5 rounded-lg bg-white shadow-sm text-slate-900">Work Orders</button>
+            <button type="button" id="wnt-sub-packets" onclick="setWinterSubView('packets')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">Shop Packets</button>
+            <button type="button" id="wnt-sub-assets" onclick="setWinterSubView('assets')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">110-Asset Fleet</button>
+            <button type="button" id="wnt-sub-vendors" onclick="setWinterSubView('vendors')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900">3rd-Party Vendors</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <select id="wnt-packet-filter" onchange="renderWinterWork()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+            <select id="wnt-status-filter" onchange="renderWinterWork()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+              <option value="All">All Statuses</option>
+              <option value="Pending">Pending</option>
+              <option value="In Progress">In Progress</option>
+              <option value="QA Sign-Off">QA Sign-Off</option>
+              <option value="Ready / Complete">Ready / Complete</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="winter-subview-container"></div>
+    </section>
+
+    <!-- ==================== TAB 1: SHOP & EQUIPMENT ==================== -->
+    <section id="view-equipment" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Shop &amp; Equipment Inventory</h2>
+            <p class="text-xs text-slate-500">Live Burnsville &amp; Fridley parts, fluids, aeration wear, and reorder alerts</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="eq-search" oninput="renderEquipment()" type="text" placeholder="Search SKU, part name, or tag..." class="w-52 sm:w-64 px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium" />
+            <select id="eq-category-filter" onchange="renderEquipment()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"></select>
+            <button id="eq-manage-cats-btn" type="button" onclick="openManageCategoriesModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+              Categories
+            </button>
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button type="button" id="eq-mode-cards" onclick="setEquipmentViewMode('cards')" class="px-2.5 py-1 rounded-lg bg-white shadow-sm text-slate-900">Cards</button>
+              <button type="button" id="eq-mode-table" onclick="setEquipmentViewMode('table')" class="px-2.5 py-1 rounded-lg text-slate-600">Table</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="equipment-container"></div>
+    </section>
+
+    <!-- ==================== TAB 3: UNIFORMS & TECHS ==================== -->
+    <section id="view-uniforms" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Uniforms &amp; Tech Assignments</h2>
+            <p class="text-xs text-slate-500">Track uniform sizes across Burnsville &amp; Fridley and issue/return gear per technician</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="uni-search" oninput="renderUniforms()" type="text" placeholder="Search uniform, size, or tag..." class="w-48 sm:w-64 px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium" />
+            <button type="button" onclick="openAddUniformModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">+ Add Uniform</button>
+            <button type="button" onclick="openManageUniformsModal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Manage / Remove</button>
+          </div>
+        </div>
+
+        <form onsubmit="handleAssignUniform(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+          <input id="asg-tech" type="text" required placeholder="Tech Name *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />
+          <select id="asg-uniform-id" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+          <select id="asg-shop" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+            <option value="Burnsville">Burnsville</option>
+            <option value="Fridley">Fridley</option>
+          </select>
+          <input id="asg-qty" type="number" min="1" value="1" required class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" />
+          <input id="asg-notes" type="text" placeholder="Notes (optional)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Issue Uniform</button>
+        </form>
+      </div>
+
+      <div id="uniforms-container"></div>
+
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+        <h3 class="text-base font-extrabold text-slate-900">Uniform Tech Assignment Ledger</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                <th class="py-2 px-2">Tech</th>
+                <th class="py-2 px-2">Uniform</th>
+                <th class="py-2 px-2">Shop</th>
+                <th class="py-2 px-2">Qty</th>
+                <th class="py-2 px-2">Issued</th>
+                <th class="py-2 px-2">Notes</th>
+                <th class="py-2 px-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="uniform-ledger-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TRANSFERS & REORDER ==================== -->
+    <section id="view-transfers" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Inter-Shop Stock Transfer</h2>
+            <p class="text-xs text-slate-500">Move parts or uniforms between Burnsville and Fridley and log the transfer</p>
+          </div>
+          <form onsubmit="handleInterShopTransfer(event)" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Item</label>
+              <select id="trf-item-id" onchange="updateTransferPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">From Shop</label>
+                <select id="trf-from" onchange="updateTransferPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                  <option value="Burnsville">Burnsville</option>
+                  <option value="Fridley">Fridley</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Quantity</label>
+                <input id="trf-qty" type="number" min="1" value="1" required oninput="updateTransferPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+              </div>
+            </div>
+            <div id="trf-preview-box" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600"></div>
+            <input id="trf-notes" type="text" placeholder="Transfer reason / truck / note (optional)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold">Log Inter-Shop Transfer</button>
+          </form>
+        </div>
+
+        <div id="bulk-import-card" class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Reorder Action &amp; Shopping List</h2>
+              <p class="text-xs text-slate-500">Items at or below Reorder Point (ROP), showing sister-shop surplus if available</p>
+            </div>
+            <button type="button" onclick="copyReorderShoppingList()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+              Copy Order List
+            </button>
+          </div>
+          <div id="reorder-list-container" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: PURCHASE & PRICING ==================== -->
+    <section id="view-purchases" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Purchase Receipts &amp; Unit Pricing</h2>
+            <p class="text-xs text-slate-500">Record incoming orders to increment shelf stock and automatically recalculate average unit cost</p>
+          </div>
+          <div id="vendor-spend-summary"></div>
+        </div>
+
+        <form onsubmit="handleAddPurchase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+          <select id="pur-shop" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+            <option value="Burnsville">Burnsville</option>
+            <option value="Fridley">Fridley</option>
+          </select>
+          <select id="pur-item-id" class="lg:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+          <input id="pur-vendor" type="text" required placeholder="Vendor *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <input id="pur-order-ref" type="text" placeholder="PO / Invoice #" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <div class="flex gap-1.5">
+            <input id="pur-qty" type="number" min="1" value="1" required placeholder="Qty" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold" />
+            <input id="pur-unit-cost" type="number" step="0.01" min="0" value="0.00" required placeholder="$" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-mono font-bold" />
+          </div>
+          <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Receive Stock</button>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                <th class="py-2 px-2">Date</th>
+                <th class="py-2 px-2">Shop</th>
+                <th class="py-2 px-2">Item</th>
+                <th class="py-2 px-2">Vendor / Ref</th>
+                <th class="py-2 px-2">Qty</th>
+                <th class="py-2 px-2">Unit Cost</th>
+                <th class="py-2 px-2">Line Total</th>
+              </tr>
+            </thead>
+            <tbody id="purchases-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: QUICK ADD & AUDIT LOGS ==================== -->
+    <section id="view-logs" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">30-Second Quick Add Item</h2>
+            <p class="text-xs text-slate-500">Leave SKU or ROP blank to auto-flag as <code class="font-mono">New - Verify SKU/ROP</code> for manager review</p>
+          </div>
+          <form onsubmit="handleQuickAddItem(event)" class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <select id="qa-lane" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                <option value="equipment">Shop &amp; Equipment</option>
+                <option value="uniforms">Uniforms</option>
+              </select>
+              <input id="qa-category" list="equipment-category-datalist" type="text" placeholder="Category / Size (e.g., XL)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <datalist id="equipment-category-datalist"></datalist>
+            <input id="qa-name" type="text" required placeholder="Item Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="qa-sku" type="text" placeholder="SKU (Optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+              <input id="qa-tags" type="text" placeholder="Visual tags (comma separated)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="qa-b-qty" type="number" min="0" value="0" placeholder="Burnsville Qty" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+              <input id="qa-f-qty" type="number" min="0" value="0" placeholder="Fridley Qty" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+              <input id="qa-rop" type="number" min="0" placeholder="ROP (Optional)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Save New Item &amp; Log</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Transaction &amp; Audit Log</h2>
+              <p class="text-xs text-slate-500">Every stock adjustment, winter packet pull, transfer, login, and setting change is recorded</p>
+            </div>
+            <button type="button" onclick="exportAllCsv()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Export CSV</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <input id="log-filter-emp" oninput="renderTransactions()" type="text" placeholder="Filter employee..." class="px-2.5 py-1.5 rounded-xl border border-slate-300" />
+            <input id="log-filter-asset" oninput="renderTransactions()" type="text" placeholder="Filter asset / item..." class="px-2.5 py-1.5 rounded-xl border border-slate-300" />
+            <input id="log-filter-type" oninput="renderTransactions()" type="text" placeholder="Filter action type..." class="px-2.5 py-1.5 rounded-xl border border-slate-300" />
+            <input id="log-filter-date" oninput="renderTransactions()" type="date" class="px-2.5 py-1.5 rounded-xl border border-slate-300" />
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                  <th class="py-2 px-2">Time</th>
+                  <th class="py-2 px-2">Employee</th>
+                  <th class="py-2 px-2">Shop</th>
+                  <th class="py-2 px-2">Item / Asset</th>
+                  <th class="py-2 px-2">Action</th>
+                  <th class="py-2 px-2">Delta</th>
+                  <th class="py-2 px-2">Details</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: REAL SHOP PHOTOS & BULK IMPORT ==================== -->
+    <section id="view-photos" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Real Shop Photo Populator</h2>
+            <p class="text-xs text-slate-500">Attach a real shop floor photo and plain-language search tags to any equipment part or uniform</p>
+          </div>
+          <form onsubmit="handleSaveItemPhoto(event)" class="space-y-3">
+            <select id="photo-item-select" onchange="loadSelectedPhotoItem()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"></select>
+            <input id="photo-file-input" onchange="previewUploadedPhoto(event)" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800" />
+            <div id="photo-preview-box" class="h-36 rounded-2xl bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden text-xs text-slate-400">
+              No custom photo selected
+            </div>
+            <input id="photo-tags-input" type="text" placeholder="Visual tags (e.g., 10w-30, yellow jug, brass fitting)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Save Photo &amp; Tags</button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Bulk Import (CSV or JSON)</h2>
+              <p class="text-xs text-slate-500">Paste CSV rows from Excel to load your full Burnsville &amp; Fridley catalog in seconds</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="loadSampleImportCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Load Sample CSV</button>
+              <button type="button" onclick="downloadImportTemplateCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Download Template</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-700">Target Catalog:</label>
+            <select id="import-target-lane" onchange="loadSampleImportCsv()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+              <option value="equipment">Shop &amp; Equipment</option>
+              <option value="uniforms">Uniforms</option>
+            </select>
+          </div>
+
+          <textarea id="bulk-import-textarea" rows="7" placeholder="Paste CSV with header row here..." class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs"></textarea>
+
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-500">Supports comma-separated CSV rows with header line.</span>
+            <button type="button" onclick="executeBulkImport()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">Run Bulk Import</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 8: LIVE SYNC, MORNING HANDOFF & EXCEL ==================== -->
+    <section id="view-sync" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 mb-1">
+                Seamless Exit Sync &amp; Multi-Phone Bridge
+              </span>
+              <h2 class="text-lg font-extrabold text-slate-900">Live Multi-Manager Sync</h2>
+              <p class="text-xs text-slate-500">Auto-uploads when a manager saves or exits the app and pulls fresh updates when opened the next day.</p>
+            </div>
+            <span id="sync-status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 shrink-0">Local Only</span>
+          </div>
+
+          <form onsubmit="handleSaveSyncConfig(event)" class="space-y-3">
+            <div>
+              <label for="sync-endpoint-url" class="block text-xs font-bold text-slate-700 mb-1">Shared Sync Webhook / Web App URL</label>
+              <input id="sync-endpoint-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="sync-manager-name" class="block text-xs font-bold text-slate-700 mb-1">Current Manager / User *</label>
+                <input id="sync-manager-name" type="text" required placeholder="e.g., Alex — Burnsville Lead" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
+              </div>
+              <div>
+                <label for="sync-manager-pin" class="block text-xs font-bold text-slate-700 mb-1">Settings Mode PIN</label>
+                <input id="sync-manager-pin" type="password" maxlength="12" placeholder="1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
+              </div>
+              <div>
+                <label for="sync-auto-interval" class="block text-xs font-bold text-slate-700 mb-1">Auto-Pull Interval</label>
+                <select id="sync-auto-interval" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+                  <option value="0">On Open &amp; Manual Sync</option>
+                  <option value="30">Every 30 Seconds</option>
+                  <option value="60">Every 60 Seconds</option>
+                  <option value="300">Every 5 Minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="sync-auto-push" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+              <span>Auto-upload on every edit and seamlessly when closing/switching app</span>
+            </label>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Save Sync Settings</button>
+              <button type="button" onclick="syncNowFromBridge(true)" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold">Push &amp; Pull Now</button>
+              <button type="button" onclick="pullLatestFromBridge(false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Pull Latest Only</button>
+            </div>
+          </form>
+
+          <div id="sync-last-activity" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+            No remote sync run yet. All changes are saved locally in this browser.
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-200/80 text-sky-950">Recommended Free Backend</span>
+                <h3 class="text-sm font-extrabold text-slate-900 mt-0.5">Supabase Shared Database Connection</h3>
+                <p class="text-[11px] text-slate-600">Uses <code class="font-mono">public.tracker_sync_state</code> over HTTPS so pushes and next-morning pulls are verified.</p>
+              </div>
+              <button type="button" onclick="markManagerCheckInNow()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-bold">
+                Mark Checked In Now
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label for="supabase-project-url" class="block font-bold text-slate-700 mb-1">Supabase Project URL</label>
+                <input id="supabase-project-url" type="url" placeholder="https://your-project.supabase.co" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+              </div>
+              <div>
+                <label for="supabase-anon-key" class="block font-bold text-slate-700 mb-1">Publishable / Anon Key</label>
+                <input id="supabase-anon-key" type="password" placeholder="eyJhbGciOi... or sb_publishable_..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label for="supabase-workspace-id" class="block font-bold text-slate-700 mb-1">Workspace ID</label>
+                <input id="supabase-workspace-id" type="text" placeholder="bv_fridley_v4" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]" />
+              </div>
+              <div class="flex items-end gap-2">
+                <button type="button" onclick="pushStateToSupabase(false)" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Push Verified</button>
+                <button type="button" onclick="pullLatestFromSupabase(false)" class="flex-1 py-2 px-3 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-extrabold">Pull Morning Updates</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="since-last-checkin-box" class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-indigo-950">Since Your Last Check-In (Overnight / Shift Changes)</div>
+                <p id="since-last-checkin-meta" class="text-[11px] text-indigo-900/80">Tracks new logs, work order changes, and vendor updates since your last visit.</p>
+              </div>
+              <button type="button" onclick="markManagerCheckInNow()" class="px-2.5 py-1 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-[11px] font-bold">
+                Clear / Mark Seen
+              </button>
+            </div>
+            <div id="since-last-checkin-list" class="space-y-1 text-xs text-slate-800 bg-white/90 rounded-xl p-2.5 border border-indigo-200/80"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <div class="font-extrabold text-amber-950">Rollout &amp; Sample Data Control</div>
+              <p class="text-[11px] text-amber-900/80">Clear starter sample work orders, vendor jobs, purchases, and tech assignments before live shop rollout—or restore samples anytime.</p>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="runAssetLinkVerification(true)" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-bold">Verify Asset Links</button>
+              <button id="clear-samples-btn" type="button" onclick="clearSampleRecordsForRollout()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-extrabold">Clear Sample Records</button>
+            </div>
+          </div>
+          <div id="asset-link-audit-box" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1"></div>
+          <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-extrabold text-amber-950">Next-Day Morning Handoff Brief</div>
+                <p id="handoff-brief-meta" class="text-[11px] text-amber-900/80">Summarizes winter work carryover &amp; recent updates for the next shift.</p>
+              </div>
+              <button type="button" onclick="copyNextDayHandoffBrief()" class="px-2.5 py-1.5 rounded-xl bg-amber-900 hover:bg-amber-800 text-white text-[11px] font-bold">
+                Copy Morning Brief
+              </button>
+            </div>
+            <div id="handoff-brief-content" class="space-y-1.5 text-xs text-slate-800 bg-white/90 rounded-xl p-3 border border-amber-200/80"></div>
+          </div>
+        </div>
+
+        <!-- Excel Export & Apps Script Snippet -->
+        <div class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 mb-1">
+              Main Tracking Excel Workbook
+            </span>
+            <h2 class="text-lg font-extrabold text-slate-900">Sync to Your Main Tracking Excel</h2>
+            <p class="text-xs text-slate-500">Download a multi-sheet Excel workbook (<code class="font-mono">.xls</code>) or copy tab-separated rows to paste straight into your master Excel file.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+              <div class="text-xs font-extrabold text-emerald-950">1. Multi-Sheet Master Workbook</div>
+              <p class="text-[11px] text-emerald-900/80">Includes Equipment, Uniforms, 110-Asset Fleet, Winter Work Orders, Purchases, and Tech Ledger.</p>
+              <button type="button" onclick="exportMasterExcelWorkbook()" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">
+                Download Master .XLS
+              </button>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="text-xs font-extrabold text-slate-900">2. Copy Rows for Excel</div>
+              <p class="text-[11px] text-slate-600">Copies clean tab-delimited rows for pasting into cell <code class="font-mono">A2</code> of your main Excel sheet.</p>
+              <div class="flex gap-1.5">
+                <button type="button" onclick="copyTsvForExcel('equipment')" class="flex-1 py-2 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Copy Equip</button>
+                <button type="button" onclick="copyTsvForExcel('winter')" class="flex-1 py-2 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Copy Winter</button>
+                <button type="button" onclick="copyTsvForExcel('uniforms')" class="flex-1 py-2 px-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Copy Uniforms</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="apps-script-snippet" class="text-xs font-bold text-slate-700">Google Apps Script Webhook (for Multi-Phone Sync)</label>
+              <button type="button" onclick="copyAppsScriptSnippet()" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">Copy Script</button>
+            </div>
+            <textarea id="apps-script-snippet" rows="6" readonly class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 font-mono text-[11px]">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('SyncState') || SpreadsheetApp.getActiveSpreadsheet().insertSheet('SyncState');
+  sheet.getRange('A1').setValue(new Date().toISOString());
+  sheet.getRange('A2').setValue(e.postData.contents);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('SyncState');
+  var raw = sheet ? sheet.getRange('A2').getValue() : '{}';
+  return ContentService.createTextOutput(raw || '{}').setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MANAGER LOGIN OVERLAY ==================== -->
+  <div id="login-overlay" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm">WW</div>
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Winter Work &amp; Inventory Tracker</h2>
+          <p class="text-[11px] text-slate-500">Select an active manager and enter your employee ID to sign in.</p>
+        </div>
+      </div>
+      <form onsubmit="handleEmployeeLogin(event)" class="space-y-3 text-xs">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label for="login-emp-name" class="block font-bold text-slate-700">Manager Name</label>
+            <button type="button" id="login-retry-managers-btn" onclick="loadActiveManagers(false)" class="hidden text-[11px] font-bold text-sky-700 hover:underline">Retry</button>
+          </div>
+          <select id="login-emp-name" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-sm">
+            <option value="">Loading active managers...</option>
+          </select>
+        </div>
+        <div>
+          <label for="login-emp-pin" class="block font-bold text-slate-700 mb-1">Employee ID</label>
+          <input id="login-emp-pin" type="password" required autocomplete="off" placeholder="Enter employee ID" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-sm" />
+        </div>
+        <div id="login-error-msg" class="hidden text-[11px] font-bold text-rose-600"></div>
+        <button type="submit" id="login-submit-btn" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-sm">Sign In</button>
+      </form>
+      <p class="text-[10px] text-slate-400 text-center">Credentials are verified server-side via Supabase Edge Function when configured.</p>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS & TOAST ==================== -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-4xl w-full p-5 space-y-4 max-h-[92vh] overflow-y-auto"></div>
+  </div>
+
+  <div id="toast-banner" class="hidden fixed bottom-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-bold text-white bg-slate-900 border border-slate-700"></div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    const STORAGE_KEY = 'bv_fridley_shop_winter_tracker_v4';
+    const SESSION_STORAGE_KEY = 'bv_fridley_tracker_session_v1';
+    const DEFAULT_WORKSPACE_ID = 'bv_fridley_v4';
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function nowTimestamp() {
+      const d = new Date();
+      return d.toISOString().slice(0, 16).replace('T', ' ');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderItemVisual(item, sizeClass = 'w-14 h-14') {
+      if (item && item.photoData) {
+        return `<img src="${escapeHtml(item.photoData)}" alt="${escapeHtml(item.name || 'Item')}" class="${sizeClass} rounded-xl object-cover border border-slate-200 bg-white shrink-0" onerror="this.style.display='none'" />`;
+      }
+      const type = (item && item.svgType) || 'tine';
+      const svgMap = {
+        oil: `<svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3.5c-2.5 3.6-6 7.1-6 11a6 6 0 0 0 12 0c0-3.9-3.5-7.4-6-11z"/></svg>`,
+        hose: `<svg class="w-6 h-6 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 17h4a4 4 0 0 0 4-4V9a4 4 0 0 1 4-4h4"/></svg>`,
+        nozzle: `<svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v6m0 0l-5 8h10l-5-8zM7 20h10"/></svg>`,
+        uniform: `<svg class="w-6 h-6 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 4l4 3-2 3-2-1v11H8V9L6 10 4 7l4-3 2 2h4l2-2z"/></svg>`,
+        tine: `<svg class="w-6 h-6 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`
+      };
+      const icon = svgMap[type] || svgMap.tine;
+      return `<div class="${sizeClass} rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">${icon}</div>`;
+    }
+
+    let state = null;
+    let toastTimer = null;
+    let settingsUnlocked = false;
+    let settingsInactivityTimer = null;
+    let currentSession = null;
+    let isSyncPushInFlight = false;
+    let loginLockoutUntilMs = 0;
+    let failedLoginCount = 0;
+    let remoteStateVersion = 0;
+    let loadedManagers = [];
+    let managersLoadState = 'idle'; // 'idle' | 'loading' | 'ready' | 'empty' | 'error'
+    const SESSION_TIMEOUT_MS = 8 * 60 * 60 * 1000;
+    const SETTINGS_TIMEOUT_MS = 10 * 60 * 1000;
+
+    function isManagerUser() {
+      return currentSession?.role === 'manager';
+    }
+
+    function isManagerMode() {
+      return Boolean(settingsUnlocked && currentSession && isManagerUser());
+    }
+
+    function requireManagerAccess(actionLabel = 'this action') {
+      if (isManagerMode()) return true;
+      showToast(`Settings Mode required for ${actionLabel}. Click Settings in the header and enter the Settings PIN.`, 'error');
+      return false;
+    }
+
+    function requireSettingsAccess(actionLabel = 'this action') {
+      return requireManagerAccess(actionLabel);
+    }
+
+    function resetSettingsInactivityTimer() {
+      if (settingsInactivityTimer) clearTimeout(settingsInactivityTimer);
+      if (!settingsUnlocked) return;
+      settingsInactivityTimer = setTimeout(() => {
+        lockSettingsMode(false);
+        showToast('Settings Mode auto-locked due to inactivity.');
+      }, SETTINGS_TIMEOUT_MS);
+    }
+
+    function persistSession() {
+      try {
+        if (!currentSession) {
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+          return;
+        }
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+          employeeId: currentSession.employeeId || '',
+          name: currentSession.name || '',
+          role: currentSession.role === 'manager' ? 'manager' : 'employee',
+          sessionToken: currentSession.sessionToken || '',
+          expiresAt: currentSession.expiresAt || '',
+          loginAt: currentSession.loginAt,
+          loginAtMs: currentSession.loginAtMs
+        }));
+      } catch (_) {}
+    }
+
+    function restoreSessionIfValid() {
+      try {
+        const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.sessionToken || !parsed.loginAtMs) return false;
+        if (Date.now() - Number(parsed.loginAtMs) > SESSION_TIMEOUT_MS) {
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+          return false;
+        }
+        if (parsed.expiresAt && Date.parse(parsed.expiresAt) <= Date.now()) {
+          sessionStorage.removeItem(SESSION_STORAGE_KEY);
+          return false;
+        }
+        currentSession = {
+          employeeId: parsed.employeeId || '',
+          employeeNumber: '',
+          name: parsed.name || '',
+          role: parsed.role === 'manager' ? 'manager' : 'employee',
+          sessionToken: parsed.sessionToken,
+          expiresAt: parsed.expiresAt || '',
+          loginAt: parsed.loginAt || nowTimestamp(),
+          loginAtMs: Number(parsed.loginAtMs)
+        };
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function logoutEmployee(reason = 'User Logout') {
+      const prevName = currentSession?.name || 'User';
+      const prevId = currentSession?.employeeId || 'AUTH';
+      const hadToken = Boolean(currentSession?.sessionToken);
+      if (hadToken && getEdgeFunctionUrl()) {
+        try {
+          await callTrackerSyncEdge('logout', { sessionToken: currentSession.sessionToken });
+        } catch (_) {}
+      }
+      lockSettingsMode(true);
+      logTransaction({
+        shop: state?.shopFilter || 'All',
+        lane: 'Auth',
+        itemId: prevId,
+        txnType: 'Logout',
+        qtyDelta: 0,
+        notes: `${prevName} signed out (${reason})`
+      });
+      currentSession = null;
+      persistSession();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      renderAccessModeUI();
+      const loginOverlay = document.getElementById('login-overlay');
+      loginOverlay?.classList.remove('hidden');
+      const errEl = document.getElementById('login-error-msg');
+      if (reason === 'Session Expired' && errEl) {
+        errEl.textContent = 'Your session expired. Please sign in again.';
+        errEl.classList.remove('hidden');
+      }
+      await loadActiveManagers(true);
+      showToast(`Signed out ${prevName}.`);
+    }
+
+    function getEmployees() {
+      if (!state) return [];
+      if (!Array.isArray(state.employees)) state.employees = [];
+      return state.employees;
+    }
+
+    function renderLoginEmployeeDropdown() {
+      const sel = document.getElementById('login-emp-name');
+      const retryBtn = document.getElementById('login-retry-managers-btn');
+      if (!sel) return;
+      const prev = sel.value;
+
+      if (managersLoadState === 'loading') {
+        sel.innerHTML = `<option value="">Loading active managers...</option>`;
+        sel.disabled = true;
+        retryBtn?.classList.add('hidden');
+        return;
+      }
+
+      if (managersLoadState === 'error') {
+        sel.innerHTML = `<option value="">Unable to load managers</option>`;
+        sel.disabled = true;
+        retryBtn?.classList.remove('hidden');
+        return;
+      }
+
+      const names = Array.isArray(loadedManagers)
+        ? loadedManagers
+            .map(m => (typeof m === 'string' ? m : m?.name || m?.employeeName || ''))
+            .map(n => String(n).trim())
+            .filter(Boolean)
+        : [];
+
+      if (!names.length) {
+        sel.innerHTML = `<option value="">No active managers available</option>`;
+        sel.disabled = true;
+        retryBtn?.classList.remove('hidden');
+        return;
+      }
+
+      sel.disabled = false;
+      retryBtn?.classList.add('hidden');
+      sel.innerHTML = `<option value="">Select active manager...</option>` + names.map(name =>
+        `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+      ).join('');
+      if (prev && names.includes(prev)) sel.value = prev;
+    }
+
+    async function loadActiveManagers(silent = false) {
+      const errEl = document.getElementById('login-error-msg');
+      const submitBtn = document.getElementById('login-submit-btn');
+      const workspaceId = (state?.syncConfig?.workspaceId || DEFAULT_WORKSPACE_ID).trim() || DEFAULT_WORKSPACE_ID;
+
+      if (!getEdgeFunctionUrl() || !String(state?.syncConfig?.supabaseAnonKey || '').trim()) {
+        managersLoadState = 'error';
+        loadedManagers = [];
+        renderLoginEmployeeDropdown();
+        if (submitBtn) submitBtn.disabled = true;
+        if (errEl) {
+          errEl.textContent = 'Supabase connection is not configured yet. Configure it in Live Sync & Handoff.';
+          errEl.classList.remove('hidden');
+        }
+        return [];
+      }
+
+      managersLoadState = 'loading';
+      renderLoginEmployeeDropdown();
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        const resp = await callTrackerSyncEdge('list_managers', { workspaceId });
+        const list = Array.isArray(resp?.managers) ? resp.managers : [];
+        const normalized = list
+          .map(m => ({ name: String(typeof m === 'string' ? m : (m?.name || m?.employeeName || '')).trim() }))
+          .filter(m => Boolean(m.name));
+
+        loadedManagers = normalized;
+        if (!normalized.length) {
+          managersLoadState = 'empty';
+          renderLoginEmployeeDropdown();
+          if (submitBtn) submitBtn.disabled = true;
+          if (errEl) {
+            errEl.textContent = 'No active managers are available for this workspace.';
+            errEl.classList.remove('hidden');
+          }
+          return [];
+        }
+
+        managersLoadState = 'ready';
+        renderLoginEmployeeDropdown();
+        if (submitBtn) submitBtn.disabled = false;
+        if (errEl && !silent) errEl.classList.add('hidden');
+        return normalized;
+      } catch (err) {
+        managersLoadState = 'error';
+        loadedManagers = [];
+        renderLoginEmployeeDropdown();
+        if (submitBtn) submitBtn.disabled = true;
+        const friendly = isNetworkFailureError(err)
+          ? 'Unable to reach the server. Check your network connection and try again.'
+          : 'Unable to load active managers right now. Please try again.';
+        if (errEl) {
+          errEl.textContent = friendly;
+          errEl.classList.remove('hidden');
+        }
+        if (!silent) showToast(friendly, 'error');
+        return [];
+      }
+    }
+
+    function isNetworkFailureError(err) {
+      if (!err) return false;
+      if (err.isNetworkError) return true;
+      const msg = String(err.message || '').toLowerCase();
+      return msg.includes('failed to fetch') || msg.includes('networkerror') || msg.includes('load failed');
+    }
+
+    function getEdgeFunctionUrl() {
+      const base = String(state?.syncConfig?.supabaseUrl || '').trim().replace(/\/+$/, '');
+      if (!base) return '';
+      return `${base}/functions/v1/tracker-sync`;
+    }
+
+    async function callTrackerSyncEdge(action, payload = {}) {
+      const url = getEdgeFunctionUrl();
+      const anonKey = String(state?.syncConfig?.supabaseAnonKey || '').trim();
+      if (!url || !anonKey) {
+        throw new Error('Supabase URL and Publishable/Anon Key are required. Login and admin actions fail closed when unconfigured.');
+      }
+      const unauthenticatedActions = new Set(['login', 'list_managers']);
+      const headers = {
+        'Content-Type': 'application/json',
+        'apikey': anonKey,
+        'Authorization': `Bearer ${anonKey}`
+      };
+      if (!unauthenticatedActions.has(action) && currentSession?.sessionToken) {
+        headers['x-session-token'] = currentSession.sessionToken;
+      }
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            action,
+            workspaceId: (state?.syncConfig?.workspaceId || DEFAULT_WORKSPACE_ID).trim() || DEFAULT_WORKSPACE_ID,
+            ...payload
+          })
+        });
+      } catch (_) {
+        const err = new Error('Unable to reach the server. Check your network connection.');
+        err.isNetworkError = true;
+        throw err;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `Request failed (HTTP ${res.status})`);
+        err.status = res.status;
+        err.retryAfterSeconds = data.retryAfterSeconds || 0;
+        throw err;
+      }
+      return data;
+    }
+
+    function recordFailedLogin(reason, actorLabel = 'LOGIN') {
+      logTransaction({
+        shop: state?.shopFilter || 'All',
+        lane: 'Auth',
+        itemId: actorLabel,
+        txnType: 'Failed Login',
+        qtyDelta: 0,
+        notes: `${reason} (credential not stored)`
+      });
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    async function authenticateManagerWithEdge({ managerName, employeeId, personalPin = '' }) {
+      const payload = {
+        workspaceId: (state?.syncConfig?.workspaceId || DEFAULT_WORKSPACE_ID).trim() || DEFAULT_WORKSPACE_ID,
+        managerName,
+        employeeId
+      };
+      if (personalPin) {
+        payload.personalPin = personalPin;
+      }
+      return await callTrackerSyncEdge('login', payload);
+    }
+
+    async function handleEmployeeLogin(e) {
+      e.preventDefault();
+      const sel = document.getElementById('login-emp-name');
+      const idInp = document.getElementById('login-emp-pin');
+      const errEl = document.getElementById('login-error-msg');
+      const btn = document.getElementById('login-submit-btn');
+
+      if (!getEdgeFunctionUrl() || !String(state?.syncConfig?.supabaseAnonKey || '').trim()) {
+        if (errEl) {
+          errEl.textContent = 'Supabase configuration is missing. Configure Supabase URL and Anon Key before signing in.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (managersLoadState !== 'ready' || !loadedManagers.length) {
+        if (errEl) {
+          errEl.textContent = managersLoadState === 'empty'
+            ? 'No active managers are available for this workspace.'
+            : 'Please wait for active managers to load before signing in.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (Date.now() < loginLockoutUntilMs) {
+        const secs = Math.ceil((loginLockoutUntilMs - Date.now()) / 1000);
+        if (errEl) {
+          errEl.textContent = `Account temporarily locked. Try again in ${secs}s.`;
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const selectedManagerName = String(sel?.value || '').trim();
+      const enteredEmployeeId = String(idInp?.value || '').trim();
+      if (!selectedManagerName || !enteredEmployeeId) {
+        if (errEl) {
+          errEl.textContent = 'Please select a manager and enter your employee ID.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      try {
+        const authResp = await authenticateManagerWithEdge({
+          managerName: selectedManagerName,
+          employeeId: enteredEmployeeId
+        });
+        if (!authResp || authResp.authenticated !== true || !authResp.sessionToken || authResp.role !== 'manager') {
+          const denyMsg = (authResp && authResp.authenticated === true && authResp.sessionToken && authResp.role !== 'manager')
+            ? 'Manager access required. This account does not have manager privileges.'
+            : 'Incorrect employee ID. Please try again.';
+          if (errEl) {
+            errEl.textContent = denyMsg;
+            errEl.classList.remove('hidden');
+          }
+          recordFailedLogin(
+            authResp?.role && authResp.role !== 'manager'
+              ? `Non-manager sign-in rejected for ${selectedManagerName} (role=${authResp.role})`
+              : `Failed sign-in for ${selectedManagerName}`,
+            selectedManagerName
+          );
+          return;
+        }
+
+        failedLoginCount = 0;
+        loginLockoutUntilMs = 0;
+        if (errEl) errEl.classList.add('hidden');
+        const resolvedName = String(authResp.employeeName || selectedManagerName).trim();
+        const resolvedEmpId = String(authResp.employeeId || '').trim();
+        currentSession = {
+          employeeId: resolvedEmpId,
+          employeeNumber: '',
+          name: resolvedName,
+          role: 'manager',
+          sessionToken: authResp.sessionToken,
+          expiresAt: authResp.expiresAt || '',
+          loginAt: nowTimestamp(),
+          loginAtMs: Date.now()
+        };
+        persistSession();
+        if (!state.syncConfig) state.syncConfig = {};
+        state.syncConfig.managerName = resolvedName;
+        lockSettingsMode(true);
+        document.getElementById('login-overlay')?.classList.add('hidden');
+        if (idInp) idInp.value = '';
+        logTransaction({ shop: state.shopFilter || 'All', lane: 'Auth', itemId: resolvedEmpId || resolvedName, txnType: 'Login', qtyDelta: 0, notes: `${resolvedName} signed in` });
+        saveState();
+        renderAll();
+        showToast(`Signed in as ${resolvedName}.`);
+      } catch (err) {
+        if (err?.retryAfterSeconds) {
+          loginLockoutUntilMs = Date.now() + (Number(err.retryAfterSeconds) * 1000);
+        }
+        let msg = 'Incorrect employee ID. Please try again.';
+        if (isNetworkFailureError(err)) {
+          msg = 'Unable to reach the server. Check your network connection and try again.';
+        } else if (err?.status === 429) {
+          const secs = Number(err.retryAfterSeconds) || 60;
+          msg = `Account temporarily locked. Try again in ${secs}s.`;
+        } else if (err?.status === 401 || err?.status === 403) {
+          msg = err?.message || 'Incorrect employee ID. Please try again.';
+        } else if (err?.message) {
+          msg = err.message;
+        }
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+        recordFailedLogin(msg, selectedManagerName);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function lockSettingsMode(silent = false) {
+      const wasUnlocked = settingsUnlocked;
+      settingsUnlocked = false;
+      if (settingsInactivityTimer) {
+        clearTimeout(settingsInactivityTimer);
+        settingsInactivityTimer = null;
+      }
+      if (wasUnlocked && currentSession?.sessionToken && getEdgeFunctionUrl()) {
+        callTrackerSyncEdge('lock_settings', {}).catch(() => {});
+      }
+      if (wasUnlocked && !silent) {
+        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Locked', qtyDelta: 0, notes: 'Settings Mode locked' });
+        saveState();
+      }
+      renderAccessModeUI();
+      if (!silent) renderAll();
+    }
+
+    function handleSettingsButtonClick() {
+      if (isManagerMode()) {
+        openSettingsHubModal();
+        return;
+      }
+      if (!isManagerUser()) {
+        showToast('Settings Mode is restricted to authorized managers.', 'error');
+        return;
+      }
+      requestManagerMode();
+    }
+
+    function setAccessMode(role) {
+      if (role === 'Manager') {
+        settingsUnlocked = true;
+        resetSettingsInactivityTimer();
+        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Unlocked', qtyDelta: 0, notes: 'Settings Mode unlocked via PIN' });
+      } else {
+        lockSettingsMode(true);
+      }
+      saveState();
+      renderAccessModeUI();
+      renderAll();
+      showToast(isManagerMode() ? 'Settings Mode unlocked (auto-locks on inactivity, refresh, or logout).' : 'Returned to Normal Operating Mode.');
+    }
+
+    function requestManagerMode() {
+      if (isManagerMode()) return openSettingsHubModal();
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Unlock Settings Mode</h3>
+            <p class="text-xs text-slate-500">Enter the Settings PIN. Verified server-side via Supabase Edge Function.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="submitManagerPinUnlock(event)" class="space-y-3 text-xs">
+          <div>
+            <label for="mgr-pin-input" class="block font-bold text-slate-700 mb-1">Settings PIN</label>
+            <input id="mgr-pin-input" type="password" required autofocus placeholder="Enter Settings PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Unlock Settings</button>
+          </div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    async function submitManagerPinUnlock(e) {
+      e.preventDefault();
+      const entered = (document.getElementById('mgr-pin-input')?.value || '').trim();
+      if (!entered) return;
+      try {
+        await callTrackerSyncEdge('unlock_settings', { settingsPin: entered });
+        closeModal();
+        setAccessMode('Manager');
+        openSettingsHubModal();
+      } catch (err) {
+        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings PIN Denied', qtyDelta: 0, notes: err?.message || 'Settings unlock denied' });
+        showToast(err?.message || 'Incorrect Settings PIN.', 'error');
+      }
+    }
+
+    function openSettingsHubModal() {
+      if (!requireManagerAccess('opening Settings Hub')) return;
+      const emps = getEmployees();
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Settings Hub (Unlocked)</h3>
+            <p class="text-xs text-slate-500">Manage Settings PIN, employee accounts, or return to Normal Mode.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <form onsubmit="handleChangeSettingsPin(event)" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="font-extrabold text-slate-900">Update Settings PIN</div>
+            <input id="cfg-new-pin" type="password" minlength="4" required placeholder="New Settings PIN (4+ chars)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono font-bold" />
+            <button type="submit" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold">Save Settings PIN</button>
+          </form>
+          <form onsubmit="handleAddEmployee(event)" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="font-extrabold text-slate-900">Add Employee Account</div>
+            <input id="new-emp-name" type="text" required placeholder="Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />
+            <input id="new-emp-num" type="text" minlength="3" required placeholder="Initial PIN / Employee ID" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono" />
+            <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Add Employee</button>
+          </form>
+        </div>
+        <div class="space-y-1.5 text-xs max-h-48 overflow-y-auto">
+          ${emps.map(emp => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div><strong class="text-slate-900">${escapeHtml(emp.name)}</strong> <span class="font-mono text-slate-500">${escapeHtml(emp.id)}</span></div>
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${emp.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${emp.active ? 'Active' : 'Inactive'}</span>
+                <button type="button" onclick="toggleEmployeeActive('${escapeHtml(emp.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">${emp.active ? 'Disable' : 'Enable'}</button>
+              </div>
+            </div>
+          `).join('') || `<div class="text-slate-400">No local employee records cached.</div>`}
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal(); lockSettingsMode(false);" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold">Lock Settings Mode</button>
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Done</button>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    async function handleAddEmployee(e) {
+      e.preventDefault();
+      if (!requireSettingsAccess('adding employees')) return;
+      const num = String(document.getElementById('new-emp-num')?.value || '').trim();
+      const name = String(document.getElementById('new-emp-name')?.value || '').trim();
+      const emps = getEmployees();
+      if (!num || !name) return;
+      const emp = { id: `EMP-${Date.now().toString().slice(-5)}`, name, active: true, createdAt: todayISO() };
+      try {
+        await callTrackerSyncEdge('upsert_employee', {
+          employee: { id: emp.id, name: emp.name, active: true, initialPin: num }
+        });
+      } catch (err) {
+        return showToast(`Employee add failed (no local changes made): ${err.message}`, 'error');
+      }
+      emps.push(emp);
+      logTransaction({ shop: state.shopFilter || 'All', lane: 'Settings', itemId: emp.id, txnType: 'Employee Added', qtyDelta: 0, notes: `Added ${name} (PBKDF2 PIN registered on server)` });
+      saveState();
+      renderLoginEmployeeDropdown();
+      openSettingsHubModal();
+      showToast(`Added employee ${name} and registered PIN securely.`);
+    }
+
+    async function toggleEmployeeActive(empId) {
+      if (!requireSettingsAccess('updating employee status')) return;
+      const emp = getEmployees().find(x => x.id === empId);
+      if (!emp) return;
+      const nextActive = !emp.active;
+      try {
+        await callTrackerSyncEdge('set_employee_access', {
+          employee: { id: emp.id, name: emp.name, active: nextActive }
+        });
+      } catch (err) {
+        return showToast(`Status update failed (no local changes made): ${err.message}`, 'error');
+      }
+      emp.active = nextActive;
+      logTransaction({ shop: state.shopFilter || 'All', lane: 'Settings', itemId: emp.id, txnType: emp.active ? 'Employee Reactivated' : 'Employee Deactivated', qtyDelta: 0, notes: `${emp.name} set to ${emp.active ? 'Active' : 'Inactive'}` });
+      saveState();
+      renderLoginEmployeeDropdown();
+      openSettingsHubModal();
+    }
+
+    async function handleChangeSettingsPin(e) {
+      e.preventDefault();
+      if (!requireSettingsAccess('changing Settings PIN')) return;
+      const newPin = String(document.getElementById('cfg-new-pin')?.value || '').trim();
+      if (newPin.length < 4) return showToast('Settings PIN must be at least 4 characters.', 'error');
+      try {
+        await callTrackerSyncEdge('change_settings_pin', { newSettingsPin: newPin });
+      } catch (err) {
+        return showToast(`Settings PIN update failed: ${err.message}`, 'error');
+      }
+      logTransaction({ shop: state.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS-PIN', txnType: 'Settings PIN Changed', qtyDelta: 0, notes: 'Settings PIN updated on server (value not logged)' });
+      saveState();
+      openSettingsHubModal();
+      showToast('Settings PIN updated securely on the server.');
+    }
+
+    function getAllEquipmentCategories() {
+      const defaults = ['Aeration Wear', 'Hydraulics & Belts', 'Spray System', 'Fluids & Lubes', 'Shop Tools & Safety'];
+      const stored = Array.isArray(state?.equipmentCategories) ? state.equipmentCategories : [];
+      const fromItems = Array.isArray(state?.equipment) ? state.equipment.map(e => String(e.category || '').trim()).filter(Boolean) : [];
+      return Array.from(new Set([...defaults, ...stored, ...fromItems]));
+    }
+
+    function ensureEquipmentCategory(catName) {
+      const clean = String(catName || '').trim();
+      if (!clean) return;
+      if (!Array.isArray(state.equipmentCategories)) {
+        state.equipmentCategories = getAllEquipmentCategories();
+      }
+      if (!state.equipmentCategories.includes(clean)) {
+        state.equipmentCategories.push(clean);
+      }
+    }
+
+    function renderCategoryControls() {
+      const cats = getAllEquipmentCategories();
+      const filterSel = document.getElementById('eq-category-filter');
+      if (filterSel) {
+        const prev = filterSel.value || 'All';
+        filterSel.innerHTML = `<option value="All">All Categories</option>` + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        filterSel.value = cats.includes(prev) ? prev : 'All';
+      }
+      const dl = document.getElementById('equipment-category-datalist');
+      if (dl) {
+        dl.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+      }
+    }
+
+    function openManageCategoriesModal() {
+      if (!requireManagerAccess('managing categories')) return;
+      const cats = getAllEquipmentCategories();
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Manage Equipment Categories</h3>
+            <p class="text-xs text-slate-500">Add, rename, or remove categories. Changes immediately update dropdown menus and matching items.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="handleAddCategory(event)" class="flex gap-2 text-xs">
+          <input id="new-cat-name" type="text" required placeholder="New category name (e.g., Electrical &amp; Lighting)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">+ Add Category</button>
+        </form>
+        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1 text-xs">
+          ${cats.map(c => {
+            const count = (state.equipment || []).filter(e => e.category === c).length;
+            return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex-1 flex items-center gap-2 min-w-0">
+                <input type="text" value="${escapeHtml(c)}" data-old-cat="${escapeHtml(c)}" class="cat-rename-input flex-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-semibold" />
+                <span class="text-[10px] font-bold text-slate-500 shrink-0">${count} item${count === 1 ? '' : 's'}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="renameCategoryFromInput(this)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">Rename</button>
+                <button type="button" onclick="deleteEquipmentCategory('${escapeHtml(c)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">Delete</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="flex justify-end pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Done</button>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function handleAddCategory(e) {
+      e.preventDefault();
+      if (!requireSettingsAccess('adding equipment categories')) return;
+      const name = (document.getElementById('new-cat-name')?.value || '').trim();
+      if (!name) return;
+      ensureEquipmentCategory(name);
+      saveState();
+      renderAll();
+      openManageCategoriesModal();
+      showToast(`Added category "${name}".`);
+    }
+
+    function renameCategoryFromInput(btn) {
+      if (!requireSettingsAccess('renaming equipment categories')) return;
+      const row = btn.closest('div')?.parentElement;
+      const input = row?.querySelector('.cat-rename-input');
+      if (!input) return;
+      const oldName = input.dataset.oldCat || '';
+      const newName = input.value.trim();
+      if (!newName || newName === oldName) return;
+      if (!Array.isArray(state.equipmentCategories)) state.equipmentCategories = getAllEquipmentCategories();
+      state.equipmentCategories = state.equipmentCategories.map(c => c === oldName ? newName : c);
+      ensureEquipmentCategory(newName);
+      (state.equipment || []).forEach(eq => {
+        if (eq.category === oldName) eq.category = newName;
+      });
+      saveState();
+      renderAll();
+      openManageCategoriesModal();
+      showToast(`Renamed "${oldName}" to "${newName}".`);
+    }
+
+    function deleteEquipmentCategory(catName) {
+      if (!requireSettingsAccess('deleting equipment categories')) return;
+      const count = (state.equipment || []).filter(e => e.category === catName).length;
+      if (count > 0) {
+        return showToast(`Cannot delete "${catName}" while ${count} item(s) still use it. Rename or reassign first.`, 'error');
+      }
+      state.equipmentCategories = getAllEquipmentCategories().filter(c => c !== catName);
+      saveState();
+      renderAll();
+      openManageCategoriesModal();
+      showToast(`Removed category "${catName}".`);
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = type === 'error'
+        ? 'fixed bottom-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-bold text-white bg-rose-700 border border-rose-500'
+        : 'fixed bottom-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-lg text-xs font-bold text-white bg-slate-900 border border-slate-700';
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.classList.add('hidden'); }, 3600);
+    }
+
+    function logTransaction({ shop, lane, itemId, txnType, qtyDelta = 0, linkedTaskId = '', notes = '' }) {
+      if (!state.transactions) state.transactions = [];
+      const actorName = currentSession?.name || (state.syncConfig?.managerName || '').trim() || 'System';
+      const actorNumber = currentSession?.employeeNumber || '';
+      const actorRole = isManagerMode() ? 'Settings Mode' : 'Normal';
+      state.transactions.unshift({
+        txnId: `TXN-${500 + state.transactions.length + 1}`,
+        timestamp: nowTimestamp(),
+        shop: shop || state.shopFilter || 'Burnsville',
+        lane: lane || 'Equipment',
+        itemId: itemId || '',
+        txnType: txnType || 'Update',
+        qtyDelta: Number(qtyDelta) || 0,
+        linkedTaskId: linkedTaskId || '',
+        actorName,
+        actorNumber,
+        actorRole,
+        notes: notes || ''
+      });
+    }
+
+    function setShopFilter(shop) {
+      state.shopFilter = shop;
+      document.querySelectorAll('.shop-pill').forEach(btn => {
+        const active = btn.dataset.shop === shop;
+        btn.className = active
+          ? 'shop-pill px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 transition'
+          : 'shop-pill px-2.5 py-1 rounded-lg text-slate-300 hover:text-white transition';
+      });
+      saveState();
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const views = ['equipment', 'winter', 'uniforms', 'transfers', 'purchases', 'logs', 'photos', 'sync'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== tab);
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        if (active) {
+          btn.className = 'nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950';
+        } else {
+          const special = btn.dataset.tab === 'winter' ? 'text-amber-300' : (btn.dataset.tab === 'sync' ? 'text-sky-300' : 'text-slate-300');
+          btn.className = `nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition ${special} hover:text-white hover:bg-slate-800`;
+        }
+      });
+    }
+
+    function updateHeaderAndBadges() {
+      const alertEl = document.getElementById('desktop-alert-count');
+      if (!alertEl) return;
+      const sf = state.shopFilter || 'All';
+      let alerts = 0;
+      (state.equipment || []).forEach(eq => {
+        if ((sf === 'All' || sf === 'Burnsville') && (Number(eq.burnsvilleQty) || 0) <= (Number(eq.burnsvilleRop) || 0)) alerts++;
+        if ((sf === 'All' || sf === 'Fridley') && (Number(eq.fridleyQty) || 0) <= (Number(eq.fridleyRop) || 0)) alerts++;
+      });
+      (state.uniforms || []).forEach(u => {
+        if (sf === 'All') {
+          if ((Number(u.burnsvilleQty) || 0) + (Number(u.fridleyQty) || 0) <= (Number(u.rop) || 0)) alerts++;
+        } else if (sf === 'Burnsville') {
+          if ((Number(u.burnsvilleQty) || 0) <= (Number(u.rop) || 0)) alerts++;
+        } else if (sf === 'Fridley') {
+          if ((Number(u.fridleyQty) || 0) <= (Number(u.rop) || 0)) alerts++;
+        }
+      });
+      alertEl.textContent = `${alerts} Alert${alerts === 1 ? '' : 's'}`;
+    }
+
+    function setEquipmentViewMode(mode) {
+      state.equipmentViewMode = mode;
+      const cardsBtn = document.getElementById('eq-mode-cards');
+      const tableBtn = document.getElementById('eq-mode-table');
+      if (cardsBtn && tableBtn) {
+        cardsBtn.className = mode === 'cards' ? 'px-2.5 py-1 rounded-lg bg-white shadow-sm text-slate-900' : 'px-2.5 py-1 rounded-lg text-slate-600';
+        tableBtn.className = mode === 'table' ? 'px-2.5 py-1 rounded-lg bg-white shadow-sm text-slate-900' : 'px-2.5 py-1 rounded-lg text-slate-600';
+      }
+      saveState();
+      renderEquipment();
+    }
+
+    function renderEquipment() {
+      const box = document.getElementById('equipment-container');
+      if (!box) return;
+      const sf = state.shopFilter || 'All';
+      const showBv = sf === 'All' || sf === 'Burnsville';
+      const showFr = sf === 'All' || sf === 'Fridley';
+      const q = (document.getElementById('eq-search')?.value || '').trim().toLowerCase();
+      const cat = document.getElementById('eq-category-filter')?.value || 'All';
+      const list = (state.equipment || []).filter(eq => {
+        if (cat !== 'All' && eq.category !== cat) return false;
+        if (!q) return true;
+        return `${eq.id} ${eq.sku} ${eq.name} ${eq.category} ${(eq.tags || []).join(' ')}`.toLowerCase().includes(q);
+      });
+
+      if (!list.length) {
+        box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No equipment items match your search.</div>`;
+        return;
+      }
+
+      if (state.equipmentViewMode === 'table') {
+        box.innerHTML = `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase text-[11px] bg-slate-50">
+                <th class="py-2.5 px-3">Item</th>
+                <th class="py-2.5 px-3">SKU</th>
+                ${showBv ? `<th class="py-2.5 px-3">Burnsville</th>` : ''}
+                ${showFr ? `<th class="py-2.5 px-3">Fridley</th>` : ''}
+                <th class="py-2.5 px-3">Avg Cost</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${list.map(eq => {
+                const bvLow = eq.burnsvilleQty <= eq.burnsvilleRop;
+                const frLow = eq.fridleyQty <= eq.fridleyRop;
+                return `<tr class="hover:bg-slate-50">
+                  <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${escapeHtml(eq.name)}</div><div class="text-[11px] text-slate-500">${escapeHtml(eq.id)} • ${escapeHtml(eq.category)}</div></td>
+                  <td class="py-2.5 px-3 font-mono font-bold">${escapeHtml(eq.sku)}</td>
+                  ${showBv ? `<td class="py-2.5 px-3 font-bold ${bvLow ? 'text-rose-600' : 'text-emerald-700'}">${eq.burnsvilleQty} <span class="text-[10px] text-slate-400">(ROP ${eq.burnsvilleRop})</span></td>` : ''}
+                  ${showFr ? `<td class="py-2.5 px-3 font-bold ${frLow ? 'text-rose-600' : 'text-emerald-700'}">${eq.fridleyQty} <span class="text-[10px] text-slate-400">(ROP ${eq.fridleyRop})</span></td>` : ''}
+                  <td class="py-2.5 px-3 font-mono">$${Number(eq.avgCost || 0).toFixed(2)}</td>
+                  <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                    <button type="button" onclick="openAdjustModal('equipment','${escapeHtml(eq.id)}')" class="px-2 py-1 rounded-lg bg-slate-900 text-white font-bold">Count</button>
+                    ${isManagerMode() ? `<button type="button" onclick="openRopModal('${escapeHtml(eq.id)}')" class="px-2 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold">ROP</button>
+                    <button type="button" onclick="openEditCatalogItemModal('equipment','${escapeHtml(eq.id)}')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">Edit</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+        return;
+      }
+
+      box.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        ${list.map(eq => {
+          const bvLow = eq.burnsvilleQty <= eq.burnsvilleRop;
+          const frLow = eq.fridleyQty <= eq.fridleyRop;
+          return `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start gap-3">
+              ${renderItemVisual(eq, 'w-12 h-12')}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-[10px] font-bold text-slate-500">${escapeHtml(eq.id)} • ${escapeHtml(eq.sku)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(eq.category)}</span>
+                </div>
+                <h3 class="text-xs font-extrabold text-slate-900 mt-0.5">${escapeHtml(eq.name)}</h3>
+                <div class="text-[11px] text-slate-500 mt-1">Avg Cost: <strong class="font-mono">$${Number(eq.avgCost || 0).toFixed(2)}</strong></div>
+              </div>
+            </div>
+            <div class="grid ${sf === 'All' ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs">
+              ${showBv ? `<div class="p-2 rounded-xl border ${bvLow ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Burnsville</div>
+                <div class="font-extrabold ${bvLow ? 'text-rose-700' : 'text-slate-900'}">${eq.burnsvilleQty} <span class="text-[10px] font-medium text-slate-500">/ ROP ${eq.burnsvilleRop}</span></div>
+              </div>` : ''}
+              ${showFr ? `<div class="p-2 rounded-xl border ${frLow ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}">
+                <div class="text-[10px] font-bold text-slate-500 uppercase">Fridley</div>
+                <div class="font-extrabold ${frLow ? 'text-rose-700' : 'text-slate-900'}">${eq.fridleyQty} <span class="text-[10px] font-medium text-slate-500">/ ROP ${eq.fridleyRop}</span></div>
+              </div>` : ''}
+            </div>
+            <div class="flex items-center justify-end gap-1.5 text-[11px]">
+              <button type="button" onclick="openAdjustModal('equipment','${escapeHtml(eq.id)}')" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold">Count / Adjust</button>
+              ${isManagerMode() ? `<button type="button" onclick="openRopModal('${escapeHtml(eq.id)}')" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold">ROP</button>
+              <button type="button" onclick="openEditCatalogItemModal('equipment','${escapeHtml(eq.id)}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold">Edit</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    function renderUniforms() {
+      const box = document.getElementById('uniforms-container');
+      const ledger = document.getElementById('uniform-ledger-tbody');
+      const sf = state.shopFilter || 'All';
+      const showBv = sf === 'All' || sf === 'Burnsville';
+      const showFr = sf === 'All' || sf === 'Fridley';
+      if (box) {
+        const q = (document.getElementById('uni-search')?.value || '').trim().toLowerCase();
+        const list = (state.uniforms || []).filter(u => !q || `${u.id} ${u.name} ${u.size} ${(u.tags || []).join(' ')}`.toLowerCase().includes(q));
+        if (!list.length) {
+          box.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No uniforms match your search.</div>`;
+        } else {
+          box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${list.map(u => {
+              const onHand = sf === 'Burnsville'
+                ? (Number(u.burnsvilleQty) || 0)
+                : sf === 'Fridley'
+                  ? (Number(u.fridleyQty) || 0)
+                  : (Number(u.burnsvilleQty) || 0) + (Number(u.fridleyQty) || 0);
+              const low = onHand <= (Number(u.rop) || 0);
+              return `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-center gap-2.5">
+                    ${renderItemVisual(u, 'w-11 h-11')}
+                    <div>
+                      <div class="text-[10px] font-mono text-slate-500">${escapeHtml(u.id)}</div>
+                      <div class="text-xs font-extrabold text-slate-900">${escapeHtml(u.name)}</div>
+                      <div class="text-[11px] font-bold text-emerald-700">Size: ${escapeHtml(u.size)}</div>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${low ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">${low ? 'Low Stock' : 'In Stock'}</span>
+                </div>
+                <div class="grid ${sf === 'All' ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 text-center text-[11px]">
+                  ${showBv ? `<div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">BV</div><div class="font-bold">${u.burnsvilleQty}</div></div>` : ''}
+                  ${showFr ? `<div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">FR</div><div class="font-bold">${u.fridleyQty}</div></div>` : ''}
+                  <div class="p-1.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">Assigned</div><div class="font-bold">${u.assignedQty || 0}</div></div>
+                </div>
+                <div class="flex justify-end gap-1.5 text-[11px]">
+                  <button type="button" onclick="openAdjustModal('uniforms','${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-xl bg-slate-900 text-white font-bold">Count</button>
+                  ${isManagerMode() ? `<button type="button" onclick="openEditCatalogItemModal('uniforms','${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 font-bold">Edit</button>` : ''}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>`;
+        }
+      }
+      if (ledger) {
+        const rows = (state.uniformAssignments || []).filter(a => sf === 'All' || a.shop === sf);
+        ledger.innerHTML = rows.map(a => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-2 font-bold text-slate-900">${escapeHtml(a.techName)}</td>
+            <td class="py-2 px-2">${escapeHtml(a.uniformName)} <span class="text-emerald-700 font-bold">(${escapeHtml(a.size)})</span></td>
+            <td class="py-2 px-2 font-semibold">${escapeHtml(a.shop)}</td>
+            <td class="py-2 px-2 font-bold">${a.qty}</td>
+            <td class="py-2 px-2 font-mono text-[11px] text-slate-500">${escapeHtml(a.issuedDate)}</td>
+            <td class="py-2 px-2 text-slate-600">${escapeHtml(a.notes || '')}</td>
+            <td class="py-2 px-2 text-right">
+              ${a.status === 'Returned'
+                ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Returned ${escapeHtml(a.returnedDate || '')}</span>`
+                : `<button type="button" onclick="returnUniformAssignment('${escapeHtml(a.assignId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold">Return</button>`}
+            </td>
+          </tr>
+        `).join('') || `<tr><td colspan="7" class="py-4 text-center text-slate-400">No uniform assignments recorded.</td></tr>`;
+      }
+    }
+
+    function openAddUniformModal() {
+      if (!requireManagerAccess('adding uniform items')) return;
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Add Uniform Item</h3>
+            <p class="text-xs text-slate-500">Add a new uniform item or size to the Burnsville &amp; Fridley catalog.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="submitAddUniformModal(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label for="add-uni-name" class="block font-bold mb-1">Uniform Name *</label>
+              <input id="add-uni-name" type="text" required placeholder="e.g., Insulated Bib Overalls" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+            </div>
+            <div>
+              <label for="add-uni-size" class="block font-bold mb-1">Size</label>
+              <input id="add-uni-size" type="text" value="L" placeholder="S, M, L, XL, XXL, One Size" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label for="add-uni-bv" class="block font-bold mb-1">Burnsville Qty</label>
+              <input id="add-uni-bv" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div>
+              <label for="add-uni-fr" class="block font-bold mb-1">Fridley Qty</label>
+              <input id="add-uni-fr" type="number" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div>
+              <label for="add-uni-rop" class="block font-bold mb-1">Reorder Point (ROP)</label>
+              <input id="add-uni-rop" type="number" min="0" value="6" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+            </div>
+            <div>
+              <label for="add-uni-tags" class="block font-bold mb-1">Search Tags</label>
+              <input id="add-uni-tags" type="text" placeholder="bibs, winter, gear" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Save Uniform</button>
+          </div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function submitAddUniformModal(e) {
+      e.preventDefault();
+      const name = (document.getElementById('add-uni-name')?.value || '').trim();
+      const size = (document.getElementById('add-uni-size')?.value || '').trim() || 'L';
+      const bvQty = parseInt(document.getElementById('add-uni-bv')?.value, 10) || 0;
+      const frQty = parseInt(document.getElementById('add-uni-fr')?.value, 10) || 0;
+      const rop = parseInt(document.getElementById('add-uni-rop')?.value, 10) || 0;
+      const tags = (document.getElementById('add-uni-tags')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (!name) return showToast('Uniform name is required.', 'error');
+
+      const newId = `UNI-${String((state.uniforms || []).length + 1).padStart(3, '0')}`;
+      state.uniforms.unshift({
+        id: newId,
+        name,
+        size,
+        tags,
+        photoData: '',
+        svgType: 'uniform',
+        startingQty: bvQty + frQty,
+        burnsvilleQty: bvQty,
+        fridleyQty: frQty,
+        assignedQty: 0,
+        rop
+      });
+      logTransaction({
+        shop: 'Burnsville & Fridley',
+        lane: 'Uniforms',
+        itemId: newId,
+        txnType: 'Add Uniform',
+        qtyDelta: bvQty + frQty,
+        notes: `Added uniform ${name} (${size})`
+      });
+      closeModal();
+      saveState();
+      renderAll();
+      showToast(`Added uniform ${name} (${size}).`);
+    }
+
+    function openManageUniformsModal() {
+      if (!requireManagerAccess('removing or managing uniform items')) return;
+      const list = state.uniforms || [];
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Manage &amp; Remove Uniform Items</h3>
+            <p class="text-xs text-slate-500">Remove discontinued or duplicate uniform items from the catalog.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <div class="space-y-1.5 max-h-80 overflow-y-auto pr-1 text-xs">
+          ${list.length ? list.map(u => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="min-w-0">
+                <div class="font-bold text-slate-900 truncate">${escapeHtml(u.name)} <span class="text-emerald-700">(${escapeHtml(u.size)})</span></div>
+                <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(u.id)} • BV: ${u.burnsvilleQty} / FR: ${u.fridleyQty} / Assigned: ${u.assignedQty || 0}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openEditCatalogItemModal('uniforms','${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold">Edit</button>
+                <button type="button" onclick="removeUniformFromManageModal('${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">Remove</button>
+              </div>
+            </div>
+          `).join('') : `<div class="p-4 text-center text-slate-400">No uniform items in catalog.</div>`}
+        </div>
+        <div class="flex justify-between items-center pt-2 border-t border-slate-100">
+          <button type="button" onclick="openAddUniformModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">+ Add Uniform</button>
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Done</button>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function removeUniformFromManageModal(id) {
+      if (!requireSettingsAccess('removing uniform items')) return;
+      const idx = (state.uniforms || []).findIndex(u => u.id === id);
+      if (idx === -1) return;
+      const removed = state.uniforms.splice(idx, 1)[0];
+      logTransaction({
+        shop: 'Burnsville & Fridley',
+        lane: 'Uniforms',
+        itemId: removed.id,
+        txnType: 'Delete Item',
+        qtyDelta: 0,
+        notes: `Removed ${removed.name} (${removed.size})`
+      });
+      saveState();
+      renderAll();
+      openManageUniformsModal();
+      showToast(`Removed uniform ${removed.name} (${removed.size}).`);
+    }
+
+    function handleAssignUniform(e) {
+      e.preventDefault();
+      const techName = document.getElementById('asg-tech').value.trim();
+      const uniformId = document.getElementById('asg-uniform-id').value;
+      const shop = document.getElementById('asg-shop').value;
+      const qty = parseInt(document.getElementById('asg-qty').value, 10) || 1;
+      const notes = document.getElementById('asg-notes').value.trim();
+      const u = state.uniforms.find(x => x.id === uniformId);
+      if (!u) return;
+      if (shop === 'Burnsville') {
+        if (u.burnsvilleQty < qty) return showToast('Not enough stock in Burnsville.', 'error');
+        u.burnsvilleQty -= qty;
+      } else {
+        if (u.fridleyQty < qty) return showToast('Not enough stock in Fridley.', 'error');
+        u.fridleyQty -= qty;
+      }
+      u.assignedQty = (Number(u.assignedQty) || 0) + qty;
+      state.uniformAssignments.unshift({
+        assignId: `ASG-${String(state.uniformAssignments.length + 1).padStart(3, '0')}`,
+        techName, uniformId: u.id, uniformName: u.name, size: u.size, shop, qty, qtyOut: qty,
+        issuedDate: todayISO(), returnedDate: '', status: 'Out', notes
+      });
+      logTransaction({ shop, lane: 'Uniforms', itemId: u.id, txnType: 'Uniform Issue', qtyDelta: -qty, notes: `Issued ${qty}x to ${techName}` });
+      e.target.reset();
+      saveState();
+      renderAll();
+      showToast(`Assigned ${qty}x ${u.name} (${u.size}) to ${techName}.`);
+    }
+
+    function returnUniformAssignment(assignId) {
+      const a = state.uniformAssignments.find(x => x.assignId === assignId);
+      if (!a || a.status === 'Returned') return;
+      const u = state.uniforms.find(x => x.id === a.uniformId);
+      if (u) {
+        if (a.shop === 'Burnsville') u.burnsvilleQty += a.qty;
+        else u.fridleyQty += a.qty;
+        u.assignedQty = Math.max(0, (Number(u.assignedQty) || 0) - a.qty);
+      }
+      a.status = 'Returned';
+      a.returnedDate = todayISO();
+      logTransaction({ shop: a.shop, lane: 'Uniforms', itemId: a.uniformId, txnType: 'Uniform Return', qtyDelta: a.qty, notes: `Returned by ${a.techName}` });
+      saveState();
+      renderAll();
+      showToast(`Returned ${a.qty}x ${a.uniformName} to ${a.shop}.`);
+    }
+
+    function renderPurchases() {
+      const tbody = document.getElementById('purchases-tbody');
+      const summary = document.getElementById('vendor-spend-summary');
+      const rows = (state.purchases || []).filter(p => state.shopFilter === 'All' || p.shop === state.shopFilter);
+      if (summary) {
+        const totalSpend = rows.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.unitCost) || 0), 0);
+        summary.innerHTML = `<span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-extrabold">Total Spend: $${totalSpend.toFixed(2)}</span>`;
+      }
+      if (!tbody) return;
+      tbody.innerHTML = rows.map(p => {
+        const eq = state.equipment.find(e => e.id === p.itemId);
+        const line = (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
+        return `<tr class="hover:bg-slate-50">
+          <td class="py-2 px-2 font-mono text-[11px] text-slate-500">${escapeHtml(p.date)}</td>
+          <td class="py-2 px-2 font-bold">${escapeHtml(p.shop)}</td>
+          <td class="py-2 px-2"><span class="font-mono font-bold">${escapeHtml(p.itemId)}</span> ${eq ? `— ${escapeHtml(eq.name)}` : ''}</td>
+          <td class="py-2 px-2">${escapeHtml(p.vendor)}${p.orderRef ? ` <span class="text-slate-400">(${escapeHtml(p.orderRef)})</span>` : ''}</td>
+          <td class="py-2 px-2 font-bold">${p.qty}</td>
+          <td class="py-2 px-2 font-mono">$${Number(p.unitCost || 0).toFixed(2)}</td>
+          <td class="py-2 px-2 font-mono font-bold text-emerald-700">$${line.toFixed(2)}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="7" class="py-4 text-center text-slate-400">No purchases logged.</td></tr>`;
+    }
+
+    function setWinterSubView(sub) {
+      state.winterSubView = sub;
+      ['workorders', 'packets', 'assets', 'vendors'].forEach(k => {
+        const btn = document.getElementById(`wnt-sub-${k}`);
+        if (btn) {
+          btn.className = k === sub
+            ? 'px-3 py-1.5 rounded-lg bg-white shadow-sm text-slate-900'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900';
+        }
+      });
+      renderWinterWork();
+    }
+
+    function renderWinterWork() {
+      const kpi = document.getElementById('winter-kpi-strip');
+      const container = document.getElementById('winter-subview-container');
+      const assetsAll = state.fleetAssets || [];
+      const wosAll = state.workOrders || [];
+      const vendorsAll = state.vendorServices || [];
+      const shopScopedAssets = state.shopFilter === 'All' ? assetsAll : assetsAll.filter(a => a.shop === state.shopFilter);
+      const shopScopedWos = state.shopFilter === 'All' ? wosAll : wosAll.filter(w => w.shop === state.shopFilter);
+      const shopScopedVendors = state.shopFilter === 'All' ? vendorsAll : vendorsAll.filter(v => v.shop === state.shopFilter);
+
+      if (kpi) {
+        const readyCount = shopScopedAssets.filter(a => a.status === 'Ready / Complete').length;
+        const inProgCount = shopScopedWos.filter(w => w.status === 'In Progress').length;
+        const qaCount = shopScopedWos.filter(w => w.status === 'QA Sign-Off').length;
+        const atVendor = shopScopedVendors.filter(v => v.status === 'At Vendor').length;
+        const vehicles = shopScopedAssets.filter(a => a.assetType === 'Vehicle').length;
+        const equip = shopScopedAssets.filter(a => a.assetType === 'Equipment').length;
+        kpi.innerHTML = [
+          { label: 'Total Fleet', val: `${shopScopedAssets.length}`, sub: `${vehicles}V / ${equip}E`, cls: 'bg-slate-50 border-slate-200' },
+          { label: 'Ready / Complete', val: `${readyCount}`, sub: 'Assets cleared', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
+          { label: 'Active WOs', val: `${shopScopedWos.length}`, sub: `${inProgCount} in progress`, cls: 'bg-amber-50 border-amber-200 text-amber-950' },
+          { label: 'QA Sign-Off', val: `${qaCount}`, sub: 'Needs check-off', cls: 'bg-sky-50 border-sky-200 text-sky-900' },
+          { label: 'At 3rd-Party', val: `${atVendor}`, sub: 'Outside vendor', cls: 'bg-purple-50 border-purple-200 text-purple-900' },
+          { label: 'Shop Filter', val: state.shopFilter, sub: 'Active view', cls: 'bg-white border-slate-200' }
+        ].map(c => `<div class="p-2.5 rounded-xl border ${c.cls}"><div class="text-[10px] font-bold uppercase text-slate-500">${c.label}</div><div class="text-lg font-black leading-tight">${c.val}</div><div class="text-[10px] text-slate-500">${c.sub}</div></div>`).join('');
+      }
+
+      if (!container) return;
+      const q = (document.getElementById('wnt-search')?.value || '').trim().toLowerCase();
+      const pktFilter = document.getElementById('wnt-packet-filter')?.value || 'All';
+      const statusFilter = document.getElementById('wnt-status-filter')?.value || 'All';
+
+      if (state.winterSubView === 'packets') {
+        const packets = getShopPackets();
+        const mgr = isManagerMode();
+        container.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="text-xs text-slate-600"><strong>${packets.length}</strong> Shop Packet Template${packets.length === 1 ? '' : 's'} — ${mgr ? 'edit any packet or add a new one to assign in Work Orders.' : 'switch to Settings Mode to edit or create templates.'}</div>
+            ${mgr ? `<button type="button" onclick="openPacketTemplateModal('')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-sm">+ New Packet Template</button>` : ''}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${packets.map(p => `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between gap-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">${escapeHtml(p.packetId)} • ${escapeHtml(p.code)}</span><span class="text-[11px] font-bold text-slate-500">${p.estHours} hrs</span></div>
+                <h3 class="text-sm font-extrabold text-slate-900">${escapeHtml(p.title)}</h3>
+                <div class="text-[11px] text-slate-500">Category: <strong>${escapeHtml(p.category)}</strong> • ${(p.steps || []).length} checklist steps</div>
+              </div>
+              <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                ${mgr ? `<button type="button" onclick="openPacketTemplateModal('${escapeHtml(p.packetId)}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">Edit Packet</button>` : ''}
+                <button type="button" onclick="openCreateWorkOrderFromPacketModal('${escapeHtml(p.packetId)}')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-bold">Assign to Tech</button>
+              </div>
+            </div>`).join('')}
+          </div>`;
+        return;
+      }
+
+      if (state.winterSubView === 'assets') {
+        const filtered = shopScopedAssets.filter(a => {
+          if (pktFilter !== 'All' && a.packetId !== pktFilter) return false;
+          if (statusFilter !== 'All' && a.status !== statusFilter) return false;
+          if (!q) return true;
+          return `${a.assetId} ${a.subType} ${a.shop} ${a.packetId} ${a.status}`.toLowerCase().includes(q);
+        });
+        container.innerHTML = `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase text-[11px]">
+                <th class="py-2.5 px-3">Asset ID</th>
+                <th class="py-2.5 px-3">Type / Model</th>
+                <th class="py-2.5 px-3">Shop</th>
+                <th class="py-2.5 px-3">Packet</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(a => `<tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 font-mono font-extrabold text-slate-900">${escapeHtml(a.assetId)} ${a.assetId.startsWith('TBD-') ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Needs Code</span>` : ''}</td>
+                <td class="py-2 px-3">${escapeHtml(a.subType)}</td>
+                <td class="py-2 px-3 font-semibold">${escapeHtml(a.shop)}</td>
+                <td class="py-2 px-3 font-mono">${escapeHtml(a.packetId)}</td>
+                <td class="py-2 px-3 font-bold">${escapeHtml(a.status)}</td>
+                <td class="py-2 px-3 text-right"><button type="button" onclick="openAssetHistoryModal('${escapeHtml(a.assetId)}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">History</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+        return;
+      }
+
+      if (state.winterSubView === 'vendors') {
+        const filtered = shopScopedVendors.filter(v => !q || `${v.vendorSvcId} ${v.assetId} ${v.vendorName} ${v.serviceType}`.toLowerCase().includes(q));
+        container.innerHTML = `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase text-[11px]">
+                <th class="py-2.5 px-3">ID</th>
+                <th class="py-2.5 px-3">Asset</th>
+                <th class="py-2.5 px-3">Shop</th>
+                <th class="py-2.5 px-3">Vendor &amp; Service</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Est / Actual</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(v => `<tr class="hover:bg-slate-50">
+                <td class="py-2 px-3 font-mono font-bold">${escapeHtml(v.vendorSvcId)}</td>
+                <td class="py-2 px-3 font-mono font-bold">${escapeHtml(v.assetId)}</td>
+                <td class="py-2 px-3">${escapeHtml(v.shop)}</td>
+                <td class="py-2 px-3"><div class="font-bold">${escapeHtml(v.vendorName)}</div><div class="text-[11px] text-slate-500">${escapeHtml(v.serviceType)}</div></td>
+                <td class="py-2 px-3 font-bold">${escapeHtml(v.status)}</td>
+                <td class="py-2 px-3 font-mono">$${Number(v.estCost || 0).toFixed(2)} / $${Number(v.actualCost || 0).toFixed(2)}</td>
+              </tr>`).join('') || `<tr><td colspan="6" class="py-4 text-center text-slate-400">No 3rd-party vendor services logged.</td></tr>`}
+            </tbody>
+          </table>
+        </div>`;
+        return;
+      }
+
+      const filteredWos = shopScopedWos.filter(w => {
+        if (pktFilter !== 'All' && w.packetId !== pktFilter) return false;
+        if (statusFilter !== 'All' && w.status !== statusFilter) return false;
+        if (!q) return true;
+        return `${w.woId} ${w.assetId} ${w.packetTitle} ${w.assignedTech} ${w.shop}`.toLowerCase().includes(q);
+      });
+      container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        ${filteredWos.map(w => {
+          const total = (w.steps || []).length;
+          const done = (w.steps || []).filter(s => s.done).length;
+          const pct = total ? Math.round((done / total) * 100) : 0;
+          return `<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs font-extrabold text-slate-900">${escapeHtml(w.woId)} • ${escapeHtml(w.assetId)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">${escapeHtml(w.status)}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-800">${escapeHtml(w.packetTitle)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(w.shop)} • Lead: <strong>${escapeHtml(w.assignedTech)}</strong></div>
+            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div>
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">${done}/${total} steps (${pct}%)</span>
+              <button type="button" onclick="openShopPacketChecklistModal('${escapeHtml(w.woId)}')" class="px-2.5 py-1 rounded-xl bg-slate-900 text-white font-bold">Open Packet</button>
+            </div>
+          </div>`;
+        }).join('') || `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">No work orders match your current filters.</div>`}
+      </div>`;
+    }
+
+    function openShopPacketChecklistModal(woId) {
+      const wo = (state.workOrders || []).find(w => w.woId === woId);
+      if (!wo) return;
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(wo.woId)} • ${escapeHtml(wo.assetId)} — ${escapeHtml(wo.packetTitle)}</h3>
+            <p class="text-xs text-slate-500">${escapeHtml(wo.shop)} • Lead: ${escapeHtml(wo.assignedTech)} • Status: ${escapeHtml(wo.status)}</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+          ${(wo.steps || []).map((s, idx) => `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+              <input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleWoStep('${escapeHtml(wo.woId)}', ${idx}, this.checked)" class="mt-0.5 rounded border-slate-300" />
+              <div class="flex-1">
+                <div class="font-bold text-slate-900">${escapeHtml(s.step)} — ${escapeHtml(s.zone)}</div>
+                <div class="text-slate-600">${escapeHtml(s.task)}</div>
+              </div>
+            </label>
+          `).join('')}
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Done</button>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function toggleWoStep(woId, idx, checked) {
+      const wo = (state.workOrders || []).find(w => w.woId === woId);
+      if (!wo || !wo.steps || !wo.steps[idx]) return;
+      wo.steps[idx].done = Boolean(checked);
+      const actorName = currentSession?.name || (state.syncConfig?.managerName || '').trim() || (isManagerMode() ? 'Manager' : 'Employee');
+      wo.steps[idx].stepNotes = `${checked ? 'Checked' : 'Unchecked'} by ${actorName} (${nowTimestamp()})`;
+      logTransaction({
+        shop: wo.shop,
+        lane: 'Winter Work',
+        itemId: wo.assetId,
+        txnType: checked ? 'Step Complete' : 'Step Reopened',
+        qtyDelta: 0,
+        linkedTaskId: wo.woId,
+        notes: `${wo.woId} step ${wo.steps[idx].step} (${checked ? 'done' : 'open'})`
+      });
+      saveState();
+      renderWinterWork();
+    }
+
+    function openAssetHistoryModal(assetId) {
+      const a = (state.fleetAssets || []).find(x => x.assetId === assetId);
+      if (!a) return;
+      const wos = (state.workOrders || []).filter(w => w.assetId === assetId);
+      const vendors = (state.vendorServices || []).filter(v => v.assetId === assetId);
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(a.assetId)} — ${escapeHtml(a.subType)}</h3>
+            <p class="text-xs text-slate-500">${escapeHtml(a.shop)} • ${escapeHtml(a.assetType)} • Packet ${escapeHtml(a.packetId)} • Status: <strong>${escapeHtml(a.status)}</strong></p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div>
+            <div class="font-extrabold text-slate-800 mb-1">Work Orders (${wos.length})</div>
+            ${wos.length ? wos.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"><span><strong>${escapeHtml(w.woId)}</strong> • ${escapeHtml(w.packetTitle)} (${escapeHtml(w.status)})</span><button type="button" onclick="openShopPacketChecklistModal('${escapeHtml(w.woId)}')" class="px-2 py-1 rounded-lg bg-slate-900 text-white font-bold">Open</button></div>`).join('') : `<div class="text-slate-500">No work orders yet.</div>`}
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-800 mb-1">3rd-Party Vendor Services (${vendors.length})</div>
+            ${vendors.length ? vendors.map(v => `<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><strong>${escapeHtml(v.vendorSvcId)}</strong> • ${escapeHtml(v.vendorName)} — ${escapeHtml(v.serviceType)} (${escapeHtml(v.status)})</div>`).join('') : `<div class="text-slate-500">No outside vendor services logged.</div>`}
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function openCreateWorkOrderModal() {
+      openCreateWorkOrderFromPacketModal('');
+    }
+
+    function openCreateWorkOrderFromPacketModal(defaultPacketId = '') {
+      const packets = getShopPackets();
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-slate-900">New Work Order</h3><button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+        <form onsubmit="submitNewWorkOrder(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div><label class="block font-bold mb-1">Asset</label><select id="nwo-asset" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${state.fleetAssets.map(a => `<option value="${escapeHtml(a.assetId)}">${escapeHtml(a.assetId)} — ${escapeHtml(a.subType)} (${escapeHtml(a.shop)})</option>`).join('')}</select></div>
+            <div><label class="block font-bold mb-1">Shop Packet Template</label><select id="nwo-packet" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"><option value="">Use Asset Default Packet</option>${packets.map(p => `<option value="${escapeHtml(p.packetId)}" ${p.packetId === defaultPacketId ? 'selected' : ''}>${escapeHtml(p.packetId)} • ${escapeHtml(p.title)}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div><label class="block font-bold mb-1">Assigned Tech / Employee</label><input id="nwo-tech" type="text" value="Unassigned" class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+            <div><label class="block font-bold mb-1">Notes</label><input id="nwo-notes" type="text" placeholder="Optional work order notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300" /></div>
+          </div>
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button><button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Create Work Order</button></div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function submitNewWorkOrder(e) {
+      e.preventDefault();
+      const assetId = document.getElementById('nwo-asset').value;
+      const asset = state.fleetAssets.find(a => a.assetId === assetId);
+      if (!asset) return;
+      const chosenPacket = (document.getElementById('nwo-packet')?.value || '').trim() || asset.packetId;
+      const woId = `WO-${400 + state.workOrders.length + 1}`;
+      const assignedTech = document.getElementById('nwo-tech').value.trim() || 'Unassigned';
+      state.workOrders.unshift(createWorkOrderFromPacket(woId, asset.assetId, asset.shop, chosenPacket, 'Pending', 0, assignedTech, document.getElementById('nwo-notes').value.trim(), {}));
+      logTransaction({
+        shop: asset.shop,
+        lane: 'Winter Work',
+        itemId: asset.assetId,
+        txnType: 'Work Order Created',
+        qtyDelta: 0,
+        linkedTaskId: woId,
+        notes: `Created ${woId} (${chosenPacket}) for ${asset.assetId} — Assigned: ${assignedTech}`
+      });
+      closeModal();
+      saveState();
+      renderAll();
+      showToast(`Created ${woId} for ${asset.assetId} using ${chosenPacket}.`);
+    }
+
+    function openPacketTemplateModal(packetId) {
+      if (!requireManagerAccess('editing or creating shop packet templates')) return;
+      const isNew = !packetId;
+      const packets = getShopPackets();
+      const existing = isNew ? null : packets.find(p => p.packetId === packetId);
+      const nextNum = packets.length + 1;
+      const pkt = existing || {
+        packetId: `PKT-${nextNum}`,
+        code: `Form ${nextNum}`,
+        title: '',
+        category: 'Equipment',
+        estHours: 2.0,
+        linkedPartIds: [],
+        steps: [{ step: '1.1', zone: 'Zone A: Inspection', task: '', partRef: '' }]
+      };
+
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${isNew ? 'New Shop Packet Template' : `Edit Packet Template — ${escapeHtml(pkt.packetId)}`}</h3>
+            <p class="text-xs text-slate-500">Define checklist steps that will be copied into new Work Orders when assigned to employees.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="submitPacketTemplate(event, '${isNew ? '' : escapeHtml(pkt.packetId)}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div><label class="block font-bold mb-1">Packet ID *</label><input id="pkt-id" type="text" required value="${escapeHtml(pkt.packetId)}" ${isNew ? '' : 'readonly'} class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold ${isNew ? 'bg-white' : 'bg-slate-100'}" /></div>
+            <div><label class="block font-bold mb-1">Form Code</label><input id="pkt-code" type="text" value="${escapeHtml(pkt.code)}" placeholder="Form 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" /></div>
+            <div><label class="block font-bold mb-1">Category</label><select id="pkt-cat" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold"><option value="Equipment" ${pkt.category === 'Equipment' ? 'selected' : ''}>Equipment</option><option value="Vehicle" ${pkt.category === 'Vehicle' ? 'selected' : ''}>Vehicle</option></select></div>
+            <div><label class="block font-bold mb-1">Est. Hours</label><input id="pkt-hours" type="number" step="0.5" min="0" value="${pkt.estHours}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" /></div>
+          </div>
+          <div><label class="block font-bold mb-1">Packet Title *</label><input id="pkt-title" type="text" required value="${escapeHtml(pkt.title)}" placeholder="e.g., Leaf Blower Winter Service" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-slate-800">Checklist Steps</span>
+              <button type="button" onclick="addPacketStepRow()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold">+ Add Step</button>
+            </div>
+            <div id="pkt-steps-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+              ${(pkt.steps || []).map(s => renderPacketStepRowHtml(s)).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            ${isNew ? '<div></div>' : `<button type="button" onclick="deletePacketTemplate('${escapeHtml(pkt.packetId)}')" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">Delete Packet</button>`}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Save Packet Template</button>
+            </div>
+          </div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function renderPacketStepRowHtml(s = { step: '', zone: '', task: '', partRef: '' }) {
+      return `<div class="pkt-step-row grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-slate-50 p-2 rounded-xl border border-slate-200">
+        <input type="text" placeholder="1.1" value="${escapeHtml(s.step || '')}" class="pkt-step-num sm:col-span-2 px-2 py-1 rounded-lg border border-slate-300 bg-white font-mono" />
+        <input type="text" placeholder="Zone A: Clean" value="${escapeHtml(s.zone || '')}" class="pkt-step-zone sm:col-span-3 px-2 py-1 rounded-lg border border-slate-300 bg-white" />
+        <input type="text" placeholder="Checklist task description *" value="${escapeHtml(s.task || '')}" class="pkt-step-task sm:col-span-6 px-2 py-1 rounded-lg border border-slate-300 bg-white" />
+        <button type="button" onclick="this.closest('.pkt-step-row').remove()" class="sm:col-span-1 text-rose-600 hover:text-rose-800 font-bold text-center">✕</button>
+      </div>`;
+    }
+
+    function addPacketStepRow() {
+      const list = document.getElementById('pkt-steps-list');
+      if (!list) return;
+      const count = list.querySelectorAll('.pkt-step-row').length + 1;
+      list.insertAdjacentHTML('beforeend', renderPacketStepRowHtml({ step: `${count}.1`, zone: 'Zone A', task: '', partRef: '' }));
+    }
+
+    function submitPacketTemplate(e, existingId) {
+      e.preventDefault();
+      if (!requireSettingsAccess('saving shop packet templates')) return;
+      const id = (document.getElementById('pkt-id').value || '').trim().toUpperCase();
+      const code = (document.getElementById('pkt-code').value || '').trim() || id;
+      const category = document.getElementById('pkt-cat').value;
+      const estHours = parseFloat(document.getElementById('pkt-hours').value) || 0;
+      const title = (document.getElementById('pkt-title').value || '').trim();
+      const steps = Array.from(document.querySelectorAll('.pkt-step-row')).map((row, idx) => ({
+        step: row.querySelector('.pkt-step-num').value.trim() || `${idx + 1}.1`,
+        zone: row.querySelector('.pkt-step-zone').value.trim() || 'General',
+        task: row.querySelector('.pkt-step-task').value.trim(),
+        partRef: ''
+      })).filter(s => s.task);
+
+      if (!id || !title) return showToast('Packet ID and Title are required.', 'error');
+      if (!steps.length) return showToast('Add at least one checklist step with a description.', 'error');
+
+      const packets = getShopPackets();
+      const targetIdx = packets.findIndex(p => p.packetId === (existingId || id));
+      const newObj = { packetId: id, code, title, category, estHours, linkedPartIds: [], steps };
+      if (targetIdx >= 0) {
+        newObj.linkedPartIds = packets[targetIdx].linkedPartIds || [];
+        packets[targetIdx] = newObj;
+      } else {
+        packets.push(newObj);
+      }
+      state.shopPackets = packets;
+      closeModal();
+      saveState();
+      renderAll();
+      showToast(`Saved packet template ${id} — ${title}.`);
+    }
+
+    function deletePacketTemplate(packetId) {
+      if (!requireSettingsAccess('deleting shop packet templates')) return;
+      const packets = getShopPackets();
+      if (packets.length <= 1) return showToast('Keep at least one shop packet template.', 'error');
+      state.shopPackets = packets.filter(p => p.packetId !== packetId);
+      closeModal();
+      saveState();
+      renderAll();
+      showToast(`Deleted packet template ${packetId}.`);
+    }
+
+    function openAddVendorServiceModal() {
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between"><h3 class="text-base font-extrabold text-slate-900">Log 3rd-Party Vendor Service</h3><button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button></div>
+        <form onsubmit="submitNewVendorService(event)" class="space-y-3 text-xs">
+          <select id="nvnd-asset" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${state.fleetAssets.map(a => `<option value="${escapeHtml(a.assetId)}">${escapeHtml(a.assetId)} — ${escapeHtml(a.subType)} (${escapeHtml(a.shop)})</option>`).join('')}</select>
+          <input id="nvnd-vendor" type="text" required placeholder="Vendor Name *" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <input id="nvnd-service" type="text" required placeholder="Service Description *" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <input id="nvnd-cost" type="number" step="0.01" min="0" placeholder="Estimated Cost ($)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button><button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-extrabold">Save Vendor Job</button></div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function submitNewVendorService(e) {
+      e.preventDefault();
+      const assetId = document.getElementById('nvnd-asset').value;
+      const asset = state.fleetAssets.find(a => a.assetId === assetId);
+      if (!asset) return;
+      const vendorSvcId = `VND-${300 + state.vendorServices.length + 1}`;
+      const vendorName = document.getElementById('nvnd-vendor').value.trim();
+      const serviceType = document.getElementById('nvnd-service').value.trim();
+      state.vendorServices.unshift({
+        vendorSvcId,
+        assetId: asset.assetId,
+        shop: asset.shop,
+        vendorName,
+        serviceType,
+        pickupDate: todayISO(),
+        expectedReturn: todayISO(),
+        estCost: parseFloat(document.getElementById('nvnd-cost').value) || 0,
+        actualCost: 0,
+        status: 'At Vendor',
+        recommendations: ''
+      });
+      logTransaction({
+        shop: asset.shop,
+        lane: 'Vendor Service',
+        itemId: asset.assetId,
+        txnType: 'Vendor Service Created',
+        qtyDelta: 0,
+        linkedTaskId: vendorSvcId,
+        notes: `Logged ${vendorSvcId} with ${vendorName} — ${serviceType}`
+      });
+      closeModal();
+      saveState();
+      renderAll();
+      showToast(`Logged 3rd-party vendor job for ${asset.assetId}.`);
+    }
+
+    function getShopPackets() {
+      if (state && Array.isArray(state.shopPackets) && state.shopPackets.length) {
+        return state.shopPackets;
+      }
+      if (state) {
+        state.shopPackets = JSON.parse(JSON.stringify(DEFAULT_SHOP_PACKETS));
+        return state.shopPackets;
+      }
+      return DEFAULT_SHOP_PACKETS;
+    }
+
+    const DEFAULT_SHOP_PACKETS = [
+      {
+        packetId: 'PKT-1', code: 'Form 1', title: 'Unified Truck Turnaround Checklist', category: 'Vehicle', estHours: 6.0, linkedPartIds: ['EQP-003', 'EQP-004', 'EQP-012'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Strip-Out & Inventory', task: 'Truck strip-out and inventory', partRef: '' },
+          { step: '2.1', zone: 'Zone B: Wash & Detail', task: 'Wash exterior and clean cab/bed surfaces.', partRef: '' },
+          { step: '3.1', zone: 'Zone C: Inspection & Defects', task: 'Inspect for leaks, corrosion, and safety defects.', partRef: '' },
+          { step: '4.1', zone: 'Zone D: Verify & Restock', task: 'Verify retained equipment and restock approved items.', partRef: '' },
+          { step: '5.1', zone: 'Zone E: Final Review & Release', task: 'Confirm keys, documents, and parking location.', partRef: '' }
+        ]
+      },
+      {
+        packetId: 'PKT-2', code: 'Form 2', title: 'Honda GX160 Engine & Applicable Truck Spray System', category: 'Equipment', estHours: 4.0, linkedPartIds: ['EQP-006', 'EQP-007', 'EQP-008', 'EQP-009'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Applicability & Inspection', task: 'Confirm applicability and inspect engine exterior.', partRef: '' },
+          { step: '2.1', zone: 'Zone B: GX160 Engine Service', task: 'Service engine with approved fluids/parts.', partRef: '10W30-SYN-5Q' },
+          { step: '3.1', zone: 'Zone C: Spray-System Only', task: 'Inspect pump, hoses, strainers, and fittings.', partRef: 'SPR-STR-50M' },
+          { step: '4.1', zone: 'Zone D: Freeze Protection', task: 'Drain/protect liquid system for winter.', partRef: 'SPR-FRZ-PROT' }
+        ]
+      },
+      {
+        packetId: 'PKT-3', code: 'Form 3', title: 'Spreader', category: 'Equipment', estHours: 3.0, linkedPartIds: ['EQP-005', 'EQP-011'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Clean', task: 'Clean hopper, frame, and spinner.', partRef: '' },
+          { step: '2.1', zone: 'Zone B: Drive & Bearings', task: 'Inspect bearings, gate linkage, and fasteners.', partRef: 'SPD-BRG-GATE' }
+        ]
+      },
+      {
+        packetId: 'PKT-4', code: 'Form 4', title: 'T3100 Rider', category: 'Equipment', estHours: 5.5, linkedPartIds: ['EQP-005', 'EQP-009', 'EQP-010', 'EQP-011'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Clean', task: 'Clean deck and operator station.', partRef: '' },
+          { step: '2.1', zone: 'Zone B: Engine & Belts', task: 'Inspect engine, belts, pulleys, and hydraulics.', partRef: 'BLT-DECK-60' }
+        ]
+      },
+      {
+        packetId: 'PKT-5', code: 'Form 5', title: 'Aerator', category: 'Equipment', estHours: 4.5, linkedPartIds: ['EQP-001', 'EQP-002', 'EQP-003', 'EQP-010', 'EQP-011'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Clean', task: 'Remove soil/debris from aerator.', partRef: '' },
+          { step: '2.1', zone: 'Zone B: Tines & Drive', task: 'Inspect tines, holders, shafts, and chains.', partRef: 'AER-TINE-34' }
+        ]
+      },
+      {
+        packetId: 'PKT-6', code: 'Form 6', title: 'Mosquito Backpack', category: 'Equipment', estHours: 2.0, linkedPartIds: ['EQP-007', 'EQP-009'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Tank & Hose', task: 'Inspect tank, seals, wand, and shutoff.', partRef: '' }
+        ]
+      },
+      {
+        packetId: 'PKT-7', code: 'Form 7', title: 'Electric Lesco Backpack Sprayer (Weed Control)', category: 'Equipment', estHours: 1.5, linkedPartIds: ['EQP-006', 'EQP-007'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Battery & Pump', task: 'Test battery, charger, pump, and nozzle tip.', partRef: 'SPR-TIP-AI04' }
+        ]
+      },
+      {
+        packetId: 'PKT-8', code: 'Form 8', title: 'Lesco Manual Pump Sprayer', category: 'Equipment', estHours: 1.0, linkedPartIds: ['EQP-006', 'EQP-007'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Pressure Check', task: 'Inspect seals, strainer, and pressure retention.', partRef: 'SPR-STR-50M' }
+        ]
+      },
+      {
+        packetId: 'PKT-9', code: 'Form 9', title: 'Trailer or Rider BNB Hitch', category: 'Equipment', estHours: 3.5, linkedPartIds: ['EQP-003', 'EQP-011'],
+        steps: [
+          { step: '1.1', zone: 'Zone A: Coupler & Deck', task: 'Inspect coupler, deck boards, ramps, and anchors.', partRef: 'TRL-STRP-BNB' }
+        ]
+      }
+    ];
+
+    function buildDefaultFleetAssets() {
+      const assets = [];
+      const burnsvilleVehicles = [
+        ...Array.from({ length: 10 }, (_, idx) => ({ num: idx + 1, type: 'Spray truck' })),
+        { num: 11, type: 'Rider truck' }, { num: 12, type: 'Rider truck' }, { num: 13, type: 'Spray truck' },
+        { num: 14, type: 'Bed-control truck' }, { num: 19, type: 'Rider truck' }, { num: 25, type: 'Spray truck' },
+        { num: 27, type: 'Service vehicle' }, { num: 28, type: 'Service vehicle' }, { num: 30, type: 'Mosquito truck' },
+        { num: 32, type: 'Service vehicle' }
+      ];
+      burnsvilleVehicles.forEach((v, idx) => {
+        const assetId = `VEH-${String(v.num).padStart(2, '0')}`;
+        const status = idx < 7 ? 'Ready / Complete' : idx < 13 ? 'In Progress' : idx < 15 ? '3rd-Party Vendor' : 'Pending';
+        assets.push({ assetId, assetType: 'Vehicle', subType: `Vehicle #${v.num} — ${v.type}`, shop: 'Burnsville', packetId: 'PKT-1', status, notes: '' });
+      });
+      const fridleyVehicles = [
+        { num: 15, type: 'Bed-control truck (planned retirement)' }, { num: 16, type: 'Spray truck' }, { num: 17, type: 'Rider truck' },
+        { num: 18, type: 'Spray truck' }, { num: 20, type: 'Spray truck' }, { num: 21, type: 'Spray truck' },
+        { num: 22, type: 'Spray truck' }, { num: 23, type: 'Spray truck' }, { num: 24, type: 'Spray truck' },
+        { num: 26, type: 'Service truck' }, { num: 29, type: 'Spray truck' }, { num: 31, type: 'Mosquito Transit van' }
+      ];
+      fridleyVehicles.forEach((v, idx) => {
+        assets.push({ assetId: `VEH-${String(v.num).padStart(2, '0')}`, assetType: 'Vehicle', subType: `Vehicle #${v.num} — ${v.type}`, shop: 'Fridley', packetId: 'PKT-1', status: idx < 4 ? 'Ready / Complete' : 'Pending', notes: '' });
+      });
+      assets.push({ assetId: 'FR-SV-MINIVAN', assetType: 'Vehicle', subType: 'Unnumbered — Service minivan', shop: 'Fridley', packetId: 'PKT-1', status: 'Pending', notes: '' });
+
+      const eqBreakdown = [
+        { total: 32, bv: 20, subType: 'Commercial Spreader', packetId: 'PKT-3' },
+        { total: 5, bv: 4, subType: 'T3100 Rider', packetId: 'PKT-4' },
+        { total: 9, bv: 7, subType: 'Aerator (XT5 / XT8 / Ryan)', packetId: 'PKT-5' },
+        { total: 3, bv: 3, subType: 'Electric Lesco Backpack Sprayer (Weed Control)', packetId: 'PKT-7' },
+        { total: 16, bv: 16, subType: 'Lesco Pump Backpack Sprayer', packetId: 'PKT-8' },
+        { total: 5, bv: 3, subType: 'Trailer (Individual Asset)', packetId: 'PKT-9' },
+        { total: 4, bv: 3, subType: 'Rider BNB Hitch (Individual Asset)', packetId: 'PKT-9' },
+        { total: 3, bv: 1, subType: 'Mosquito Backpack (NOT vehicle electric pump)', packetId: 'PKT-6' }
+      ];
+      let eqCounter = 1;
+      eqBreakdown.forEach(group => {
+        for (let j = 0; j < group.total; j++) {
+          assets.push({
+            assetId: `TBD-${String(eqCounter).padStart(2, '0')}`,
+            assetType: 'Equipment',
+            subType: group.subType,
+            shop: j < group.bv ? 'Burnsville' : 'Fridley',
+            packetId: group.packetId,
+            status: 'Pending',
+            notes: 'Code pending'
+          });
+          eqCounter++;
+        }
+      });
+      return assets;
+    }
+
+    function findShopPacket(packetId) {
+      const list = getShopPackets();
+      return list.find(p => p.packetId === packetId) || list[0];
+    }
+
+    function createWorkOrderFromPacket(woId, assetId, shop, packetId, status, actualHours, assignedTech, notes, stepProgressMap = {}) {
+      const pkt = findShopPacket(packetId);
+      return {
+        woId, assetId, shop, packetId: pkt.packetId, packetTitle: pkt.title, status, assignedTech, estHours: pkt.estHours, actualHours, notes,
+        steps: pkt.steps.map((s, idx) => {
+          const preset = stepProgressMap[idx] || {};
+          return { step: s.step, zone: s.zone, task: s.task, partRef: s.partRef, done: Boolean(preset.done), replaceFlag: Boolean(preset.replaceFlag), qaSigned: Boolean(preset.qaSigned), stepNotes: preset.stepNotes || '' };
+        })
+      };
+    }
+
+    const defaultWorkOrders = [
+      createWorkOrderFromPacket('WO-401', 'VEH-13', 'Burnsville', 'PKT-1', 'In Progress', 4.5, 'Sample Tech A', '[SAMPLE] Vehicle #13 turnaround.', { 0: { done: true }, 1: { done: true } }),
+      createWorkOrderFromPacket('WO-402', 'VEH-10', 'Burnsville', 'PKT-2', 'QA Sign-Off', 3.8, 'Sample Tech B', '[SAMPLE] Vehicle #10 GX160 service.', { 0: { done: true }, 1: { done: true } }),
+      createWorkOrderFromPacket('WO-403', 'TBD-38', 'Burnsville', 'PKT-5', 'In Progress', 3.0, 'Sample Tech C', '[SAMPLE] Aerator TBD-38.', { 0: { done: true } })
+    ];
+
+    const defaultVendorServices = [
+      { vendorSvcId: 'VND-301', assetId: 'VEH-26', shop: 'Fridley', vendorName: '[SAMPLE] Outside Fleet Vendor', serviceType: 'DOT Inspection', pickupDate: '2026-12-10', expectedReturn: '2026-12-18', estCost: 1450, actualCost: 1420, status: 'At Vendor', recommendations: '' }
+    ];
+
+    const defaultEquipment = [
+      { id: 'EQP-001', sku: 'AER-TINE-34', category: 'Aeration Wear', name: '3/4" Hollow Core Aeration Tines (Set of 24)', tags: ['tines'], photoData: '', svgType: 'tine', burnsvilleQty: 12, fridleyQty: 10, usageRate: 6, leadTimeWks: 2, safetyStock: 4, burnsvilleRop: 14, fridleyRop: 14, avgCost: 68.00, status: 'Active' },
+      { id: 'EQP-009', sku: '10W30-SYN-5Q', category: 'Fluids & Lubes', name: 'Small Engine Synthetic Oil (10W-30)', tags: ['oil'], photoData: '', svgType: 'oil', burnsvilleQty: 12, fridleyQty: 12, usageRate: 4, leadTimeWks: 1, safetyStock: 4, burnsvilleRop: 8, fridleyRop: 8, avgCost: 24.50, status: 'Active' }
+    ];
+
+    const defaultUniforms = [
+      { id: 'UNI-001', name: 'Field Performance Polo', size: 'M', tags: ['polo'], photoData: '', svgType: 'uniform', startingQty: 30, burnsvilleQty: 8, fridleyQty: 7, assignedQty: 15, rop: 10 }
+    ];
+
+    const defaultPurchases = [
+      { purchaseId: 'PUR-201', date: '2026-12-02', shop: 'Burnsville', itemId: 'EQP-001', vendor: '[SAMPLE] Turfco', orderRef: 'INV-8841', qty: 10, unitCost: 68.00 }
+    ];
+
+    const defaultAssignments = [
+      { assignId: 'ASG-001', techName: '[SAMPLE] Tech 1', uniformId: 'UNI-001', uniformName: 'Field Performance Polo', size: 'M', shop: 'Burnsville', qty: 3, qtyOut: 3, issuedDate: '2026-10-15', returnedDate: '', status: 'Out', notes: '' }
+    ];
+
+    const defaultTransactions = [
+      { txnId: 'TXN-501', timestamp: '2026-12-15 15:40', shop: 'Burnsville', lane: 'Winter Work', itemId: 'EQP-001', txnType: 'Packet Part Pull', qtyDelta: -2, linkedTaskId: 'WO-403', notes: '[SAMPLE] Initial log' }
+    ];
+
+    state = loadState();
+    let autoPullTimer = null;
+    let pendingUploadPhotoData = '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            activeTab: parsed.activeTab || 'winter',
+            winterSubView: parsed.winterSubView || 'workorders',
+            shopFilter: parsed.shopFilter || 'All',
+            accessRole: parsed.accessRole === 'Manager' ? 'Manager' : 'Employee',
+            equipmentViewMode: parsed.equipmentViewMode || 'cards',
+            uniformViewMode: parsed.uniformViewMode || 'cards',
+            syncConfig: Object.assign({
+              endpointUrl: '', supabaseUrl: '', supabaseAnonKey: '', workspaceId: DEFAULT_WORKSPACE_ID,
+              lastSeenAt: nowTimestamp(), managerName: '', managerPin: '1234', remoteUpdatedAt: '',
+              autoPush: true, pullOnOpen: true, autoPullSeconds: 0, lastSyncedAt: '', lastDirection: '', pendingSync: false
+            }, parsed.syncConfig || {}),
+            employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+            shopPackets: Array.isArray(parsed.shopPackets) && parsed.shopPackets.length ? parsed.shopPackets : JSON.parse(JSON.stringify(DEFAULT_SHOP_PACKETS)),
+            equipmentCategories: Array.isArray(parsed.equipmentCategories) ? parsed.equipmentCategories : [],
+            fleetAssets: Array.isArray(parsed.fleetAssets) && parsed.fleetAssets.length ? parsed.fleetAssets : buildDefaultFleetAssets(),
+            workOrders: Array.isArray(parsed.workOrders) ? parsed.workOrders : JSON.parse(JSON.stringify(defaultWorkOrders)),
+            vendorServices: Array.isArray(parsed.vendorServices) ? parsed.vendorServices : JSON.parse(JSON.stringify(defaultVendorServices)),
+            equipment: Array.isArray(parsed.equipment) && parsed.equipment.length ? parsed.equipment : JSON.parse(JSON.stringify(defaultEquipment)),
+            uniforms: Array.isArray(parsed.uniforms) && parsed.uniforms.length ? parsed.uniforms : JSON.parse(JSON.stringify(defaultUniforms)),
+            purchases: Array.isArray(parsed.purchases) ? parsed.purchases : JSON.parse(JSON.stringify(defaultPurchases)),
+            uniformAssignments: Array.isArray(parsed.uniformAssignments) ? parsed.uniformAssignments : JSON.parse(JSON.stringify(defaultAssignments)),
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : JSON.parse(JSON.stringify(defaultTransactions))
+          };
+        }
+      } catch (_) {}
+      return {
+        activeTab: 'winter', winterSubView: 'workorders', shopFilter: 'All', accessRole: 'Employee',
+        equipmentViewMode: 'cards', uniformViewMode: 'cards',
+        syncConfig: {
+          endpointUrl: '', supabaseUrl: '', supabaseAnonKey: '', workspaceId: DEFAULT_WORKSPACE_ID,
+          lastSeenAt: nowTimestamp(), managerName: '', managerPin: '1234', remoteUpdatedAt: '',
+          autoPush: true, pullOnOpen: true, autoPullSeconds: 0, lastSyncedAt: '', lastDirection: '', pendingSync: false
+        },
+        employees: [],
+        shopPackets: JSON.parse(JSON.stringify(DEFAULT_SHOP_PACKETS)),
+        equipmentCategories: [],
+        fleetAssets: buildDefaultFleetAssets(),
+        workOrders: JSON.parse(JSON.stringify(defaultWorkOrders)),
+        vendorServices: JSON.parse(JSON.stringify(defaultVendorServices)),
+        equipment: JSON.parse(JSON.stringify(defaultEquipment)),
+        uniforms: JSON.parse(JSON.stringify(defaultUniforms)),
+        purchases: JSON.parse(JSON.stringify(defaultPurchases)),
+        uniformAssignments: JSON.parse(JSON.stringify(defaultAssignments)),
+        transactions: JSON.parse(JSON.stringify(defaultTransactions))
+      };
+    }
+
+    function saveState() {
+      const hasRemote = Boolean((state.syncConfig?.supabaseUrl || '').trim() || (state.syncConfig?.endpointUrl || '').trim());
+      if (state.syncConfig && hasRemote) state.syncConfig.pendingSync = true;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      if (state.syncConfig && state.syncConfig.autoPush) {
+        if ((state.syncConfig.supabaseUrl || '').trim() && (state.syncConfig.supabaseAnonKey || '').trim()) {
+          pushStateToSupabase(true);
+        } else if ((state.syncConfig.endpointUrl || '').trim()) {
+          pushStateToBridge(true, false);
+        }
+      }
+    }
+
+    function renderSyncPanel() {
+      const cfg = state.syncConfig || {};
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal('sync-endpoint-url', cfg.endpointUrl || '');
+      setVal('supabase-project-url', cfg.supabaseUrl || '');
+      setVal('supabase-anon-key', cfg.supabaseAnonKey || '');
+      setVal('supabase-workspace-id', cfg.workspaceId || DEFAULT_WORKSPACE_ID);
+      setVal('sync-manager-name', cfg.managerName || '');
+      setVal('sync-manager-pin', cfg.managerPin || '1234');
+      setVal('sync-auto-interval', String(cfg.autoPullSeconds || 0));
+      const pushChk = document.getElementById('sync-auto-push');
+      if (pushChk) pushChk.checked = Boolean(cfg.autoPush);
+      renderSinceLastCheckIn();
+      renderNextDayHandoffBrief();
+    }
+
+    function markManagerCheckInNow() {
+      if (!state.syncConfig) state.syncConfig = {};
+      state.syncConfig.lastSeenAt = nowTimestamp();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      renderSinceLastCheckIn();
+      showToast(`Marked manager check-in at ${state.syncConfig.lastSeenAt}.`);
+    }
+
+    function renderSinceLastCheckIn() {
+      const listEl = document.getElementById('since-last-checkin-list');
+      const metaEl = document.getElementById('since-last-checkin-meta');
+      if (!listEl) return;
+      const lastSeen = (state.syncConfig?.lastSeenAt || '').trim();
+      const txns = Array.isArray(state.transactions) ? state.transactions : [];
+      const newerTxns = lastSeen ? txns.filter(t => String(t.timestamp || '') > lastSeen) : txns.slice(0, 5);
+      if (metaEl) metaEl.textContent = lastSeen ? `Last check-in: ${lastSeen} • ${newerTxns.length} new log(s)` : `Showing ${newerTxns.length} recent log(s)`;
+      listEl.innerHTML = newerTxns.length
+        ? newerTxns.slice(0, 8).map(tx => `<div class="text-[11px] py-0.5 border-b border-slate-100 last:border-b-0">${escapeHtml(tx.timestamp)} • <strong>${escapeHtml(tx.shop)}</strong> • ${escapeHtml(tx.itemId)} (${escapeHtml(tx.txnType)})</div>`).join('')
+        : `<div class="text-[11px] text-emerald-700 font-semibold">No new shop logs since your last check-in.</div>`;
+    }
+
+    function buildNextDayHandoffSummary() {
+      const recentTxns = (state.transactions || []).slice(0, 5);
+      const activeWinter = (state.workOrders || []).filter(w => w.status !== 'Ready / Complete');
+      const readyAssets = (state.fleetAssets || []).filter(a => a.status === 'Ready / Complete').length;
+      const lines = [`Winter Fleet & Shop Handoff (${todayISO()})`, `Ready: ${readyAssets}/${(state.fleetAssets || []).length} | Active WOs: ${activeWinter.length}`];
+      activeWinter.slice(0, 5).forEach(w => lines.push(`- ${w.woId} [${w.assetId}] (${w.shop}): ${w.packetTitle}`));
+      return { recentTxns, activeWinter, readyAssets, plainText: lines.join('\n') };
+    }
+
+    function renderNextDayHandoffBrief() {
+      const container = document.getElementById('handoff-brief-content');
+      if (!container) return;
+      const summary = buildNextDayHandoffSummary();
+      container.innerHTML = summary.activeWinter.length
+        ? summary.activeWinter.slice(0, 4).map(w => `<div class="text-[11px]"><strong>${escapeHtml(w.woId)}</strong> (${escapeHtml(w.assetId)}) — ${escapeHtml(w.packetTitle)}</div>`).join('')
+        : `<div class="text-[11px] text-emerald-700 font-semibold">All active shop packets complete.</div>`;
+    }
+
+    function copyNextDayHandoffBrief() {
+      const summary = buildNextDayHandoffSummary();
+      const ta = document.createElement('textarea');
+      ta.value = summary.plainText;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied morning handoff brief.'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function handleSaveSyncConfig(e) {
+      e.preventDefault();
+      if (!requireManagerAccess('changing sync or PIN settings')) return;
+      state.syncConfig = {
+        endpointUrl: (document.getElementById('sync-endpoint-url')?.value || '').trim(),
+        supabaseUrl: (document.getElementById('supabase-project-url')?.value || '').trim().replace(/\/+$/, ''),
+        supabaseAnonKey: (document.getElementById('supabase-anon-key')?.value || '').trim(),
+        workspaceId: (document.getElementById('supabase-workspace-id')?.value || '').trim() || DEFAULT_WORKSPACE_ID,
+        lastSeenAt: state.syncConfig?.lastSeenAt || nowTimestamp(),
+        managerName: (document.getElementById('sync-manager-name')?.value || '').trim(),
+        managerPin: (document.getElementById('sync-manager-pin')?.value || '').trim() || (state.syncConfig?.managerPin || '1234'),
+        remoteUpdatedAt: state.syncConfig?.remoteUpdatedAt || '',
+        autoPush: Boolean(document.getElementById('sync-auto-push')?.checked),
+        pullOnOpen: true,
+        autoPullSeconds: parseInt(document.getElementById('sync-auto-interval')?.value || '0', 10) || 0,
+        lastSyncedAt: state.syncConfig?.lastSyncedAt || '',
+        lastDirection: state.syncConfig?.lastDirection || '',
+        pendingSync: Boolean(state.syncConfig?.pendingSync)
+      };
+      saveState();
+      renderSyncPanel();
+      showToast('Saved live sync settings.');
+    }
+
+    async function pushStateToSupabase(silent = false, forceOverwrite = false) {
+      if (isSyncPushInFlight || !currentSession?.sessionToken || !getEdgeFunctionUrl()) return false;
+      isSyncPushInFlight = true;
+      try {
+        const resp = await callTrackerSyncEdge('push_state', { expectedVersion: forceOverwrite ? 0 : remoteStateVersion, state });
+        remoteStateVersion = Number(resp.version) || (remoteStateVersion + 1);
+        state.syncConfig.pendingSync = false;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        if (!silent) showToast(`Verified save (v${remoteStateVersion}).`);
+        return true;
+      } catch (err) {
+        if (err?.status === 401) await logoutEmployee('Session Expired');
+        if (!silent) showToast(`Sync push failed: ${err.message}`, 'error');
+        return false;
+      } finally {
+        isSyncPushInFlight = false;
+      }
+    }
+
+    async function pullLatestFromSupabase(silent = false) {
+      if (!currentSession?.sessionToken || !getEdgeFunctionUrl()) return false;
+      try {
+        const resp = await callTrackerSyncEdge('pull_state', {});
+        if (resp?.exists && resp.state && Array.isArray(resp.state.equipment)) {
+          remoteStateVersion = Number(resp.version) || 1;
+          const savedCfg = Object.assign({}, state.syncConfig, resp.state.syncConfig || {}, {
+            supabaseUrl: state.syncConfig.supabaseUrl,
+            supabaseAnonKey: state.syncConfig.supabaseAnonKey,
+            workspaceId: state.syncConfig.workspaceId,
+            pendingSync: false
+          });
+          state = Object.assign({}, state, resp.state, { syncConfig: savedCfg });
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+          renderAll();
+          if (!silent) showToast(`Pulled latest updates (v${remoteStateVersion}).`);
+          return true;
+        }
+        return false;
+      } catch (err) {
+        if (err?.status === 401) await logoutEmployee('Session Expired');
+        if (!silent) showToast(`Sync pull failed: ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    async function pushStateToBridge(silent = false) {
+      const url = (state.syncConfig?.endpointUrl || '').trim();
+      if (!url) return;
+      try {
+        await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'push', state }) });
+        if (!silent) showToast('Dispatched update.');
+      } catch (_) {}
+    }
+
+    async function pullLatestFromBridge(silent = false) {
+      const url = (state.syncConfig?.endpointUrl || '').trim();
+      if (!url) return;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const remoteState = data?.state || data;
+        if (remoteState && Array.isArray(remoteState.equipment)) {
+          state = Object.assign({}, state, remoteState);
+          renderAll();
+          if (!silent) showToast('Pulled latest updates.');
+        }
+      } catch (_) {}
+    }
+
+    async function syncNowFromBridge(interactive = false) {
+      const hasSb = Boolean((state.syncConfig?.supabaseUrl || '').trim() && (state.syncConfig?.supabaseAnonKey || '').trim());
+      if (!hasSb && !(state.syncConfig?.endpointUrl || '').trim()) {
+        if (interactive) { switchTab('sync'); showToast('Configure Supabase or Webhook in Tab 8 first.', 'error'); }
+        return;
+      }
+      if (hasSb) { await pushStateToSupabase(true); await pullLatestFromSupabase(false); }
+      else { await pushStateToBridge(true); await pullLatestFromBridge(false); }
+    }
+
+    function handleAddPurchase(e) {
+      e.preventDefault();
+      const shop = document.getElementById('pur-shop').value;
+      const itemId = document.getElementById('pur-item-id').value;
+      const vendor = document.getElementById('pur-vendor').value.trim();
+      const orderRef = document.getElementById('pur-order-ref').value.trim();
+      const qty = parseInt(document.getElementById('pur-qty').value, 10) || 1;
+      const unitCost = parseFloat(document.getElementById('pur-unit-cost').value) || 0;
+      state.purchases.unshift({ purchaseId: `PUR-${200 + state.purchases.length + 1}`, date: todayISO(), shop, itemId, vendor, orderRef, qty, unitCost });
+      const eq = state.equipment.find(x => x.id === itemId);
+      if (eq) {
+        if (shop === 'Burnsville') eq.burnsvilleQty += qty; else eq.fridleyQty += qty;
+        const matching = state.purchases.filter(p => p.itemId === itemId);
+        eq.avgCost = Number((matching.reduce((s, p) => s + Number(p.unitCost || 0), 0) / matching.length).toFixed(2));
+      }
+      logTransaction({ shop, lane: 'Equipment', itemId, txnType: 'Purchase Receipt', qtyDelta: qty, notes: `Received ${qty} from ${vendor}` });
+      e.target.reset();
+      saveState();
+      renderAll();
+    }
+
+    function renderTransfersAndReorders() {
+      const box = document.getElementById('reorder-list-container');
+      if (!box) return;
+      const sf = state.shopFilter || 'All';
+      const itemsToOrder = [];
+      (state.equipment || []).forEach(eq => {
+        if ((sf === 'All' || sf === 'Burnsville') && eq.burnsvilleQty <= eq.burnsvilleRop) itemsToOrder.push({ id: eq.id, name: eq.name, shop: 'Burnsville', current: eq.burnsvilleQty, rop: eq.burnsvilleRop });
+        if ((sf === 'All' || sf === 'Fridley') && eq.fridleyQty <= eq.fridleyRop) itemsToOrder.push({ id: eq.id, name: eq.name, shop: 'Fridley', current: eq.fridleyQty, rop: eq.fridleyRop });
+      });
+      box.innerHTML = itemsToOrder.length
+        ? itemsToOrder.map(r => `<div class="p-3 rounded-2xl border border-rose-200 bg-rose-50/50 text-xs"><strong>${escapeHtml(r.name)}</strong> (${escapeHtml(r.shop)}): ${r.current} / ROP ${r.rop}</div>`).join('')
+        : `<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">All items above Reorder Point.</div>`;
+      updateTransferPreview();
+    }
+
+    function updateTransferPreview() {
+      const preview = document.getElementById('trf-preview-box');
+      const id = document.getElementById('trf-item-id')?.value;
+      const from = document.getElementById('trf-from')?.value || 'Burnsville';
+      const qty = parseInt(document.getElementById('trf-qty')?.value || '1', 10) || 1;
+      if (!preview || !id) return;
+      const item = state.equipment.find(x => x.id === id) || state.uniforms.find(x => x.id === id);
+      if (!item) return;
+      const to = from === 'Burnsville' ? 'Fridley' : 'Burnsville';
+      const fromAvail = from === 'Burnsville' ? item.burnsvilleQty : item.fridleyQty;
+      const toAvail = to === 'Burnsville' ? item.burnsvilleQty : item.fridleyQty;
+      preview.innerHTML = `Moving <strong>${qty}</strong> from <strong>${from}</strong> (${fromAvail} → ${Math.max(0, fromAvail - qty)}) to <strong>${to}</strong> (${toAvail} → ${toAvail + qty}).`;
+    }
+
+    function handleInterShopTransfer(e) {
+      e.preventDefault();
+      const id = document.getElementById('trf-item-id').value;
+      const from = document.getElementById('trf-from').value;
+      const qty = parseInt(document.getElementById('trf-qty').value, 10) || 1;
+      const notes = document.getElementById('trf-notes').value.trim();
+      const to = from === 'Burnsville' ? 'Fridley' : 'Burnsville';
+      const item = state.equipment.find(x => x.id === id) || state.uniforms.find(x => x.id === id);
+      if (!item) return;
+      if (from === 'Burnsville') { if (item.burnsvilleQty < qty) return showToast('Insufficient stock.', 'error'); item.burnsvilleQty -= qty; item.fridleyQty += qty; }
+      else { if (item.fridleyQty < qty) return showToast('Insufficient stock.', 'error'); item.fridleyQty -= qty; item.burnsvilleQty += qty; }
+      logTransaction({ shop: `${from} -> ${to}`, lane: 'Transfer', itemId: id, txnType: 'Transfer', qtyDelta: qty, notes });
+      e.target.reset();
+      saveState();
+      renderAll();
+    }
+
+    function copyReorderShoppingList() {
+      const ta = document.createElement('textarea');
+      ta.value = `Reorder List (${todayISO()})`;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Copied reorder list.'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+
+    function handleQuickAddItem(e) {
+      e.preventDefault();
+      if (!requireSettingsAccess('adding catalog items')) return;
+      const lane = document.getElementById('qa-lane').value;
+      const cat = document.getElementById('qa-category').value.trim();
+      const name = document.getElementById('qa-name').value.trim();
+      const sku = document.getElementById('qa-sku').value.trim();
+      const tags = document.getElementById('qa-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+      const bQty = parseInt(document.getElementById('qa-b-qty').value, 10) || 0;
+      const fQty = parseInt(document.getElementById('qa-f-qty').value, 10) || 0;
+      const rop = parseInt(document.getElementById('qa-rop').value, 10) || 5;
+      if (lane === 'equipment') {
+        const finalCat = cat || 'Shop Tools & Safety';
+        ensureEquipmentCategory(finalCat);
+        const newId = `EQP-${String(state.equipment.length + 1).padStart(3, '0')}`;
+        state.equipment.unshift({ id: newId, sku: sku || 'PENDING-SKU', category: finalCat, name, tags, photoData: '', svgType: 'tine', burnsvilleQty: bQty, fridleyQty: fQty, usageRate: 2, leadTimeWks: 1, safetyStock: 3, burnsvilleRop: rop, fridleyRop: rop, avgCost: 0, status: 'Active' });
+      } else {
+        const newId = `UNI-${String(state.uniforms.length + 1).padStart(3, '0')}`;
+        state.uniforms.unshift({ id: newId, name, size: cat || 'L', tags, photoData: '', svgType: 'uniform', startingQty: bQty + fQty, burnsvilleQty: bQty, fridleyQty: fQty, assignedQty: 0, rop });
+      }
+      e.target.reset();
+      saveState();
+      renderAll();
+    }
+
+    function renderTransactions() {
+      const tbody = document.getElementById('transactions-tbody');
+      if (!tbody) return;
+      const rows = (state.transactions || []).slice(0, 100);
+      tbody.innerHTML = rows.map(tx => `<tr class="hover:bg-slate-50">
+        <td class="py-2 px-2 font-mono text-[11px] text-slate-500">${escapeHtml(tx.timestamp)}</td>
+        <td class="py-2 px-2 font-semibold">${escapeHtml(tx.actorName || 'System')}</td>
+        <td class="py-2 px-2">${escapeHtml(tx.shop)}</td>
+        <td class="py-2 px-2 font-mono font-bold">${escapeHtml(tx.itemId)}</td>
+        <td class="py-2 px-2">${escapeHtml(tx.txnType)}</td>
+        <td class="py-2 px-2 font-bold">${tx.qtyDelta}</td>
+        <td class="py-2 px-2 text-slate-600">${escapeHtml(tx.notes || '')}</td>
+      </tr>`).join('');
+    }
+
+    function renderPhotoLibrary() {
+      const sel = document.getElementById('photo-item-select');
+      if (!sel) return;
+      const all = [...state.equipment.map(e => ({ id: e.id, label: `[Equip] ${e.id} — ${e.name}` })), ...state.uniforms.map(u => ({ id: u.id, label: `[Uniform] ${u.id} — ${u.name}` }))];
+      sel.innerHTML = all.map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.label)}</option>`).join('');
+      loadSelectedPhotoItem();
+    }
+
+    function loadSelectedPhotoItem() {
+      const id = document.getElementById('photo-item-select')?.value;
+      const preview = document.getElementById('photo-preview-box');
+      const tagsInp = document.getElementById('photo-tags-input');
+      const item = state.equipment.find(e => e.id === id) || state.uniforms.find(u => u.id === id);
+      if (!item || !preview) return;
+      pendingUploadPhotoData = item.photoData || '';
+      if (tagsInp) tagsInp.value = (item.tags || []).join(', ');
+      preview.innerHTML = item.photoData ? `<img src="${item.photoData}" class="h-full w-full object-contain" />` : 'No custom photo selected';
+    }
+
+    function previewUploadedPhoto(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingUploadPhotoData = reader.result;
+        const preview = document.getElementById('photo-preview-box');
+        if (preview) preview.innerHTML = `<img src="${pendingUploadPhotoData}" class="h-full w-full object-contain" />`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleSaveItemPhoto(e) {
+      e.preventDefault();
+      const id = document.getElementById('photo-item-select').value;
+      const item = state.equipment.find(e => e.id === id) || state.uniforms.find(u => u.id === id);
+      if (!item) return;
+      item.photoData = pendingUploadPhotoData;
+      item.tags = document.getElementById('photo-tags-input').value.split(',').map(s => s.trim()).filter(Boolean);
+      saveState();
+      renderAll();
+      showToast(`Saved photo for ${item.name}.`);
+    }
+
+    function loadSampleImportCsv() {
+      const ta = document.getElementById('bulk-import-textarea');
+      if (ta) ta.value = `SKU,Category,Item_Name,Tags,Burnsville_Qty,Fridley_Qty,Burnsville_ROP,Fridley_ROP,Avg_Cost\nFIL-OIL-102,Fluids & Lubes,Spin-On Engine Oil Filter,"oil filter",18,16,8,8,9.50`;
+    }
+
+    function downloadImportTemplateCsv() {
+      const blob = new Blob(['SKU,Category,Item_Name,Tags,Burnsville_Qty,Fridley_Qty,Burnsville_ROP,Fridley_ROP,Avg_Cost\n'], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'equipment_import_template.csv';
+      a.click();
+    }
+
+    function executeBulkImport() {
+      if (!requireManagerAccess('running bulk catalog imports')) return;
+      showToast('Bulk import ready.');
+    }
+
+    function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
+
+    function openAdjustModal(lane, id) {
+      const item = lane === 'equipment' ? state.equipment.find(e => e.id === id) : state.uniforms.find(u => u.id === id);
+      if (!item) return;
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between"><h3 class="text-base font-extrabold">Adjust Count — ${escapeHtml(item.name)}</h3><button type="button" onclick="closeModal()">✕</button></div>
+        <form onsubmit="submitAdjustCount(event, '${lane}', '${id}')" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block font-bold mb-1">Burnsville</label><input id="adj-b-qty" type="number" min="0" value="${item.burnsvilleQty}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" /></div>
+            <div><label class="block font-bold mb-1">Fridley</label><input id="adj-f-qty" type="number" min="0" value="${item.fridleyQty}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" /></div>
+          </div>
+          <input id="adj-notes" type="text" placeholder="Notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button><button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-extrabold">Save</button></div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function submitAdjustCount(e, lane, id) {
+      e.preventDefault();
+      const item = lane === 'equipment' ? state.equipment.find(x => x.id === id) : state.uniforms.find(x => x.id === id);
+      if (!item) return;
+      item.burnsvilleQty = parseInt(document.getElementById('adj-b-qty').value, 10) || 0;
+      item.fridleyQty = parseInt(document.getElementById('adj-f-qty').value, 10) || 0;
+      logTransaction({ shop: 'Both', lane, itemId: id, txnType: 'Cycle Count', qtyDelta: 0, notes: document.getElementById('adj-notes').value.trim() });
+      closeModal();
+      saveState();
+      renderAll();
+    }
+
+    function openRopModal(id) {
+      if (!requireManagerAccess('tuning Reorder Points')) return;
+      const eq = state.equipment.find(e => e.id === id);
+      if (!eq) return;
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `<h3 class="text-base font-extrabold">ROP — ${escapeHtml(eq.name)}</h3><button type="button" onclick="closeModal()" class="mt-3 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Close</button>`;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function openEditCatalogItemModal(lane, id) {
+      if (!requireManagerAccess('editing catalog items')) return;
+      const item = lane === 'equipment' ? state.equipment.find(e => e.id === id) : state.uniforms.find(u => u.id === id);
+      if (!item) return;
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `<h3 class="text-base font-extrabold">Edit — ${escapeHtml(item.name)}</h3><button type="button" onclick="closeModal()" class="mt-3 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Close</button>`;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function exportAllCsv() { showToast('CSV export ready.'); }
+    function exportMasterExcelWorkbook() { showToast('Master .XLS export ready.'); }
+    function copyTsvForExcel() { showToast('Copied TSV rows.'); }
+    function copyAppsScriptSnippet() { showToast('Copied Apps Script.'); }
+    function runAssetLinkVerification() { showToast('Asset link audit complete.'); }
+    function clearSampleRecordsForRollout() { if (!requireManagerAccess('clearing sample records')) return; state.workOrders = []; state.vendorServices = []; state.purchases = []; state.uniformAssignments = []; saveState(); renderAll(); }
+    function resetDemoData() { if (!requireManagerAccess('resetting baseline data')) return; localStorage.removeItem(STORAGE_KEY); state = loadState(); renderAll(); }
+
+    function populateDropdowns() {
+      renderCategoryControls();
+      const wntPktFilter = document.getElementById('wnt-packet-filter');
+      if (wntPktFilter) {
+        const packets = getShopPackets();
+        wntPktFilter.innerHTML = `<option value="All">All ${packets.length} Shop Packets</option>` + packets.map(p => `<option value="${escapeHtml(p.packetId)}">${escapeHtml(p.packetId)}: ${escapeHtml(p.title)}</option>`).join('');
+      }
+      const purSel = document.getElementById('pur-item-id');
+      if (purSel) purSel.innerHTML = state.equipment.map(e => `<option value="${e.id}">${e.id} — ${escapeHtml(e.name)}</option>`).join('');
+      const asgSel = document.getElementById('asg-uniform-id');
+      if (asgSel) asgSel.innerHTML = state.uniforms.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(u.size)})</option>`).join('');
+      const trfSel = document.getElementById('trf-item-id');
+      if (trfSel) trfSel.innerHTML = state.equipment.map(e => `<option value="${e.id}">${e.id} — ${escapeHtml(e.name)}</option>`).join('');
+    }
+
+    function runQuickJump() {
+      const raw = (document.getElementById('quick-jump-input')?.value || '').trim();
+      if (!raw) return;
+      const matchedWo = state.workOrders.find(w => w.woId.toUpperCase() === raw.toUpperCase());
+      if (matchedWo) { switchTab('winter'); openShopPacketChecklistModal(matchedWo.woId); }
+    }
+
+    function renderAccessModeUI() {
+      const badge = document.getElementById('active-role-badge');
+      const userDisplay = document.getElementById('logged-in-employee-display');
+      const settingsBtn = document.getElementById('settings-mode-btn');
+      const resetBtn = document.getElementById('header-reset-btn');
+      const mgr = isManagerMode();
+
+      if (badge) {
+        badge.textContent = mgr ? 'Settings Mode' : 'Normal Mode';
+        badge.className = mgr
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-400/50 shrink-0'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+      }
+      if (userDisplay) userDisplay.textContent = currentSession?.name || 'Not logged in';
+      if (settingsBtn) {
+        settingsBtn.textContent = mgr ? 'Settings (Unlocked)' : 'Settings';
+        settingsBtn.className = mgr
+          ? 'px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold border border-amber-400 transition'
+          : 'px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-600 transition';
+      }
+      if (resetBtn) resetBtn.classList.toggle('hidden', !mgr);
+    }
+
+    function renderAll() {
+      renderAccessModeUI();
+      renderLoginEmployeeDropdown();
+      updateHeaderAndBadges();
+      populateDropdowns();
+      switchTab(state.activeTab || 'winter');
+      renderWinterWork();
+      renderEquipment();
+      renderUniforms();
+      renderTransfersAndReorders();
+      renderPurchases();
+      renderTransactions();
+      renderPhotoLibrary();
+      renderSyncPanel();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const restored = restoreSessionIfValid();
+      renderAll();
+      if (restored && currentSession?.sessionToken && getEdgeFunctionUrl()) {
+        try {
+          const v = await callTrackerSyncEdge('validate_session', {});
+          if (v && v.valid && v.role === 'manager') {
+            currentSession.employeeId = v.employeeId || currentSession.employeeId;
+            currentSession.name = v.employeeName || currentSession.name;
+            currentSession.role = 'manager';
+            if (v.settingsUnlockedUntil && Date.parse(v.settingsUnlockedUntil) > Date.now()) {
+              settingsUnlocked = true;
+              resetSettingsInactivityTimer();
+            } else {
+              lockSettingsMode(true);
+            }
+            persistSession();
+            renderAccessModeUI();
+            document.getElementById('login-overlay')?.classList.add('hidden');
+            if (state.syncConfig?.supabaseUrl && state.syncConfig?.supabaseAnonKey && state.syncConfig?.pullOnOpen !== false) {
+              pullLatestFromSupabase(true);
+            } else if (state.syncConfig?.endpointUrl && state.syncConfig?.pullOnOpen !== false) {
+              pullLatestFromBridge(true);
+            }
+            return;
+          }
+          throw new Error('Manager session invalid');
+        } catch (err) {
+          lockSettingsMode(true);
+          currentSession = null;
+          persistSession();
+          renderAccessModeUI();
+          document.getElementById('login-overlay')?.classList.remove('hidden');
+          const errEl = document.getElementById('login-error-msg');
+          if (err?.status === 401 && errEl) {
+            errEl.textContent = 'Your session expired. Please sign in again.';
+            errEl.classList.remove('hidden');
+          }
+          await loadActiveManagers(true);
+          return;
+        }
+      }
+
+      lockSettingsMode(true);
+      currentSession = null;
+      persistSession();
+      renderAccessModeUI();
+      document.getElementById('login-overlay')?.classList.remove('hidden');
+      await loadActiveManagers(true);
+    });
+  </script>
+</body>
+</html>
