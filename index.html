@@ -11,6 +11,21 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    #primary-navigation,
+    #mobile-sticky-nav {
+      flex-wrap: nowrap;
+      min-width: 0;
+      overflow-x: auto;
+      gap: 0.375rem;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    #primary-navigation > .nav-tab,
+    #mobile-sticky-nav > .nav-tab {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
 
     /* Print Shop Packet Mode */
     @media print {
@@ -31,7 +46,7 @@
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
 
   <!-- ==================== STICKY HEADER & NAVIGATION ==================== -->
-  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+  <header id="app-header" class="bg-slate-900 text-white shadow-md relative md:sticky md:top-0 md:z-40">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
@@ -103,7 +118,7 @@
       </div>
 
       <!-- Grouped Primary Navigation Bar -->
-      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+      <nav id="primary-navigation" aria-label="Primary pages (desktop)" class="hidden md:flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950">
           1. Shop &amp; Equipment
         </button>
@@ -131,6 +146,34 @@
       </nav>
     </div>
   </header>
+
+  <!-- ==================== MOBILE STICKY PAGE NAVIGATION ==================== -->
+  <nav id="mobile-sticky-nav" aria-label="Primary pages (mobile)" class="md:hidden sticky top-0 z-40 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2 bg-slate-900/95 backdrop-blur border-b border-slate-800 shadow-md">
+    <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950">
+          1. Shop &amp; Equipment
+        </button>
+    <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">
+          2. Winter Work
+        </button>
+    <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          3. Uniforms &amp; Techs
+        </button>
+    <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          4. Transfers &amp; Reorder
+        </button>
+    <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          5. Purchase &amp; Pricing
+        </button>
+    <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          6. Quick Add &amp; Logs
+        </button>
+    <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
+          7. Photos &amp; Import
+        </button>
+    <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">
+          8. Live Sync &amp; Handoff
+        </button>
+  </nav>
 
   <!-- ==================== MAIN WORKSPACE ==================== -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-5">
@@ -307,38 +350,66 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-lg font-extrabold text-slate-900">Purchase Receipts &amp; Unit Pricing</h2>
-            <p class="text-xs text-slate-500">Record incoming orders to increment shelf stock and automatically recalculate average unit cost</p>
+            <h2 class="text-lg font-extrabold text-slate-900">Purchase Management</h2>
+            <p class="text-xs text-slate-500">Track equipment receipts and one-time purchases separately. Equipment receipts update shelf stock and weighted average cost.</p>
           </div>
-          <div id="vendor-spend-summary"></div>
+          <div id="purchase-spend-summary" class="flex flex-wrap justify-end gap-2"></div>
         </div>
 
-        <form onsubmit="handleAddPurchase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-          <select id="pur-shop" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+        <form id="purchase-form" onsubmit="handleSavePurchase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+          <select id="pur-type" onchange="updatePurchaseFormType()" aria-label="Purchase type" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+            <option value="equipment">Shop &amp; Equipment Purchase</option>
+            <option value="miscellaneous">Miscellaneous / One-Time Purchase</option>
+          </select>
+          <select id="pur-shop" required class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
             <option value="Burnsville">Burnsville</option>
             <option value="Fridley">Fridley</option>
           </select>
-          <select id="pur-item-id" class="lg:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
-          <input id="pur-vendor" type="text" required placeholder="Vendor *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-          <input id="pur-order-ref" type="text" placeholder="PO / Invoice #" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
-          <div class="flex gap-1.5">
-            <input id="pur-qty" type="number" min="1" value="1" required placeholder="Qty" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-bold" />
-            <input id="pur-unit-cost" type="number" step="0.01" min="0" value="0.00" required placeholder="$" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-mono font-bold" />
+          <input id="pur-vendor" type="text" required maxlength="160" placeholder="Vendor *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <input id="pur-description" type="text" required maxlength="240" placeholder="Description *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <select id="pur-item-id" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold"></select>
+          <input id="pur-category" type="text" maxlength="120" placeholder="Category *" class="hidden px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <input id="pur-qty" type="number" min="1" step="1" value="1" required oninput="updatePurchaseTotalPreview()" placeholder="Quantity *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold" />
+          <input id="pur-unit-cost" type="number" step="0.01" min="0" value="0.00" required oninput="updatePurchaseTotalPreview()" placeholder="Unit price ($) *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono font-bold" />
+          <div id="pur-total-preview" class="px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono font-bold text-slate-700" aria-live="polite">Total: $0.00</div>
+          <input id="pur-date" type="date" required class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <input id="pur-order-ref" type="text" maxlength="120" placeholder="PO / Invoice # (optional)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+          <input id="pur-notes" type="text" maxlength="500" placeholder="Notes (optional)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white lg:col-span-2" />
+          <div class="flex gap-2 lg:col-span-4">
+            <button id="pur-submit-btn" type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Save Purchase</button>
+            <button id="pur-cancel-edit-btn" type="button" onclick="cancelPurchaseEdit()" class="hidden px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold">Cancel Edit</button>
           </div>
-          <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Receive Stock</button>
         </form>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="pur-search" type="search" oninput="renderPurchases()" placeholder="Search description, item, vendor, notes..." class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+          <select id="pur-filter-type" onchange="renderPurchases()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            <option value="All">All Purchase Types</option>
+            <option value="equipment">Shop &amp; Equipment</option>
+            <option value="miscellaneous">Miscellaneous / One-Time</option>
+          </select>
+          <select id="pur-filter-shop" onchange="renderPurchases()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            <option value="All">All Shops</option>
+            <option value="Burnsville">Burnsville</option>
+            <option value="Fridley">Fridley</option>
+          </select>
+        </div>
 
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="border-b border-slate-200 text-slate-500 uppercase text-[11px]">
+                <th class="py-2 px-2">Type</th>
                 <th class="py-2 px-2">Date</th>
                 <th class="py-2 px-2">Shop</th>
-                <th class="py-2 px-2">Item</th>
-                <th class="py-2 px-2">Vendor / Ref</th>
+                <th class="py-2 px-2">Description / Item</th>
+                <th class="py-2 px-2">Category</th>
+                <th class="py-2 px-2">Vendor</th>
                 <th class="py-2 px-2">Qty</th>
-                <th class="py-2 px-2">Unit Cost</th>
-                <th class="py-2 px-2">Line Total</th>
+                <th class="py-2 px-2">Unit Price</th>
+                <th class="py-2 px-2">Total Cost</th>
+                <th class="py-2 px-2">Notes / Ref</th>
+                <th class="py-2 px-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody id="purchases-tbody" class="divide-y divide-slate-100"></tbody>
@@ -486,10 +557,6 @@
               <div>
                 <label for="sync-manager-name" class="block text-xs font-bold text-slate-700 mb-1">Current Manager / User *</label>
                 <input id="sync-manager-name" type="text" required placeholder="e.g., Alex — Burnsville Lead" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold" />
-              </div>
-              <div>
-                <label for="sync-manager-pin" class="block text-xs font-bold text-slate-700 mb-1">Settings Mode PIN</label>
-                <input id="sync-manager-pin" type="password" maxlength="12" placeholder="1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold" />
               </div>
               <div>
                 <label for="sync-auto-interval" class="block text-xs font-bold text-slate-700 mb-1">Auto-Pull Interval</label>
@@ -724,6 +791,42 @@ function doGet() {
         .replace(/'/g, '&#39;');
     }
 
+    function formatMoneyCents(cents) {
+      return `$${(Number(cents || 0) / 100).toFixed(2)}`;
+    }
+
+    function getPurchaseType(purchase) {
+      return purchase?.type === 'miscellaneous' ? 'miscellaneous' : 'equipment';
+    }
+
+    function getPurchaseQuantity(purchase) {
+      const qty = Number(purchase?.qty);
+      return Number.isSafeInteger(qty) && qty > 0 ? qty : 1;
+    }
+
+    function getPurchaseUnitCostCents(purchase) {
+      const storedCents = purchase?.unitCostCents;
+      if (storedCents != null && storedCents !== '' && Number.isSafeInteger(Number(storedCents)) && Number(storedCents) >= 0) {
+        return Number(storedCents);
+      }
+      const legacyCost = Number(purchase?.unitCost);
+      return Number.isFinite(legacyCost) && legacyCost >= 0 ? Math.round(legacyCost * 100) : 0;
+    }
+
+    function getPurchaseTotalCents(purchase) {
+      const total = getPurchaseQuantity(purchase) * getPurchaseUnitCostCents(purchase);
+      return Number.isSafeInteger(total) ? total : 0;
+    }
+
+    function parseMoneyInputToCents(value) {
+      const raw = String(value ?? '').trim();
+      if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(raw)) return null;
+      const amount = Number(raw);
+      if (!Number.isFinite(amount) || amount < 0 || amount > Number.MAX_SAFE_INTEGER / 100) return null;
+      const cents = Math.round(amount * 100);
+      return Number.isSafeInteger(cents) ? cents : null;
+    }
+
     function renderItemVisual(item, sizeClass = 'w-14 h-14') {
       if (item && item.photoData) {
         return `<img src="${escapeHtml(item.photoData)}" alt="${escapeHtml(item.name || 'Item')}" class="${sizeClass} rounded-xl object-cover border border-slate-200 bg-white shrink-0" onerror="this.style.display='none'" />`;
@@ -765,7 +868,7 @@ function doGet() {
 
     function requireManagerAccess(actionLabel = 'this action') {
       if (isManagerMode()) return true;
-      showToast(`Settings Mode required for ${actionLabel}. Click Settings in the header and enter the Settings PIN.`, 'error');
+      showToast(`Settings Mode required for ${actionLabel}. Click Settings in the header and verify your employee ID.`, 'error');
       return false;
     }
 
@@ -1313,7 +1416,7 @@ function doGet() {
       if (role === 'Manager') {
         settingsUnlocked = true;
         resetSettingsInactivityTimer();
-        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Unlocked', qtyDelta: 0, notes: 'Settings Mode unlocked via PIN' });
+        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Unlocked', qtyDelta: 0, notes: 'Settings Mode unlocked after current manager employee ID reauthorization' });
       } else {
         lockSettingsMode(true);
       }
@@ -1330,14 +1433,14 @@ function doGet() {
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-base font-extrabold text-slate-900">Unlock Settings Mode</h3>
-            <p class="text-xs text-slate-500">Enter the Settings PIN. Verified server-side via Supabase Edge Function.</p>
+            <p class="text-xs text-slate-500">Re-enter your employee ID to verify your current manager session. Verified server-side without changing your login.</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
-        <form onsubmit="submitManagerPinUnlock(event)" class="space-y-3 text-xs">
+        <form onsubmit="submitManagerEmployeeIdReauthorization(event)" class="space-y-3 text-xs">
           <div>
-            <label for="mgr-pin-input" class="block font-bold text-slate-700 mb-1">Settings PIN</label>
-            <input id="mgr-pin-input" type="password" required autofocus placeholder="Enter Settings PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
+            <label for="mgr-employee-id-input" class="block font-bold text-slate-700 mb-1">Your Employee ID</label>
+            <input id="mgr-employee-id-input" type="password" inputmode="text" autocomplete="current-password" required autofocus placeholder="Re-enter your employee ID" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold" />
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold">Cancel</button>
@@ -1348,18 +1451,23 @@ function doGet() {
       document.getElementById('modal-backdrop').classList.remove('hidden');
     }
 
-    async function submitManagerPinUnlock(e) {
+    async function submitManagerEmployeeIdReauthorization(e) {
       e.preventDefault();
-      const entered = (document.getElementById('mgr-pin-input')?.value || '').trim();
-      if (!entered) return;
+      const enteredEmployeeId = String(document.getElementById('mgr-employee-id-input')?.value || '').trim();
+      if (!enteredEmployeeId) return;
+      if (!currentSession?.sessionToken || !isManagerUser() || !currentSession?.employeeId) {
+        showToast('Your manager session is not available. Sign in again before opening Settings.', 'error');
+        return;
+      }
       try {
-        await callTrackerSyncEdge('unlock_settings', { settingsPin: entered });
+        await callTrackerSyncEdge('reauthorize_settings', { employeeId: enteredEmployeeId });
         closeModal();
         setAccessMode('Manager');
         openSettingsHubModal();
       } catch (err) {
-        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings PIN Denied', qtyDelta: 0, notes: err?.message || 'Settings unlock denied' });
-        showToast(err?.message || 'Incorrect Settings PIN.', 'error');
+        logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Reauthorization Denied', qtyDelta: 0, notes: err?.message || 'Employee ID reauthorization denied' });
+        const message = err?.status === 403 ? 'Employee ID did not match the manager currently signed in.' : (err?.message || 'Unable to verify employee ID.');
+        showToast(message, 'error');
       }
     }
 
@@ -1371,16 +1479,11 @@ function doGet() {
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-extrabold text-slate-900">Settings Hub (Unlocked)</h3>
-            <p class="text-xs text-slate-500">Manage Settings PIN, employee accounts, or return to Normal Mode.</p>
+            <p class="text-xs text-slate-500">Manage employee accounts or return to Normal Mode.</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <form onsubmit="handleChangeSettingsPin(event)" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <div class="font-extrabold text-slate-900">Update Settings PIN</div>
-            <input id="cfg-new-pin" type="password" minlength="4" required placeholder="New Settings PIN (4+ chars)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono font-bold" />
-            <button type="submit" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold">Save Settings PIN</button>
-          </form>
           <form onsubmit="handleAddEmployee(event)" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="font-extrabold text-slate-900">Add Employee Account</div>
             <input id="new-emp-name" type="text" required placeholder="Full Name" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />
@@ -1447,22 +1550,6 @@ function doGet() {
       saveState();
       renderLoginEmployeeDropdown();
       openSettingsHubModal();
-    }
-
-    async function handleChangeSettingsPin(e) {
-      e.preventDefault();
-      if (!requireSettingsAccess('changing Settings PIN')) return;
-      const newPin = String(document.getElementById('cfg-new-pin')?.value || '').trim();
-      if (newPin.length < 4) return showToast('Settings PIN must be at least 4 characters.', 'error');
-      try {
-        await callTrackerSyncEdge('change_settings_pin', { newSettingsPin: newPin });
-      } catch (err) {
-        return showToast(`Settings PIN update failed: ${err.message}`, 'error');
-      }
-      logTransaction({ shop: state.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS-PIN', txnType: 'Settings PIN Changed', qtyDelta: 0, notes: 'Settings PIN updated on server (value not logged)' });
-      saveState();
-      openSettingsHubModal();
-      showToast('Settings PIN updated securely on the server.');
     }
 
     function getAllEquipmentCategories() {
@@ -2019,28 +2106,321 @@ function doGet() {
       showToast(`Returned ${a.qty}x ${a.uniformName} to ${a.shop}.`);
     }
 
+    let editingPurchaseId = '';
+
+    function updatePurchaseFormType() {
+      const type = document.getElementById('pur-type')?.value || 'equipment';
+      const equipment = type === 'equipment';
+      const itemSelect = document.getElementById('pur-item-id');
+      const categoryInput = document.getElementById('pur-category');
+      if (itemSelect) {
+        itemSelect.classList.toggle('hidden', !equipment);
+        itemSelect.required = equipment;
+      }
+      if (categoryInput) {
+        categoryInput.classList.toggle('hidden', equipment);
+        categoryInput.required = !equipment;
+      }
+      updatePurchaseTotalPreview();
+    }
+
+    function updatePurchaseTotalPreview() {
+      const qty = Number(document.getElementById('pur-qty')?.value);
+      const cents = parseMoneyInputToCents(document.getElementById('pur-unit-cost')?.value);
+      const total = Number.isSafeInteger(qty) && qty > 0 && cents !== null ? qty * cents : 0;
+      const preview = document.getElementById('pur-total-preview');
+      if (preview) preview.textContent = `Total: ${formatMoneyCents(Number.isSafeInteger(total) ? total : 0)}`;
+    }
+
+    function getEquipmentPurchasePlan(previousPurchase, nextPurchase) {
+      const changes = new Map();
+      const addChange = (purchase, direction) => {
+        if (!purchase || getPurchaseType(purchase) !== 'equipment') return;
+        const itemId = String(purchase.itemId || '');
+        const shop = String(purchase.shop || '');
+        if (!itemId || !['Burnsville', 'Fridley'].includes(shop)) {
+          throw new Error('Equipment purchase is missing a valid inventory item or shop.');
+        }
+        const qty = getPurchaseQuantity(purchase);
+        const valueCents = qty * getPurchaseUnitCostCents(purchase);
+        if (!Number.isSafeInteger(valueCents)) throw new Error('Purchase total is too large to reconcile safely.');
+        if (!changes.has(itemId)) {
+          changes.set(itemId, { itemId, qtyByShop: { Burnsville: 0, Fridley: 0 }, valueDeltaCents: 0 });
+        }
+        const change = changes.get(itemId);
+        change.qtyByShop[shop] += direction * qty;
+        change.valueDeltaCents += direction * valueCents;
+      };
+
+      addChange(previousPurchase, -1);
+      addChange(nextPurchase, 1);
+      const updates = [];
+      for (const change of changes.values()) {
+        const item = (state.equipment || []).find(eq => eq.id === change.itemId);
+        if (!item) throw new Error(`Inventory item ${change.itemId} no longer exists; purchase was not changed.`);
+        const currentByShop = {
+          Burnsville: Number(item.burnsvilleQty) || 0,
+          Fridley: Number(item.fridleyQty) || 0
+        };
+        const nextByShop = {
+          Burnsville: currentByShop.Burnsville + change.qtyByShop.Burnsville,
+          Fridley: currentByShop.Fridley + change.qtyByShop.Fridley
+        };
+        for (const [shop, qty] of Object.entries(nextByShop)) {
+          if (!Number.isFinite(qty)) {
+            throw new Error(`Cannot reconcile ${change.itemId} at ${shop} because the current inventory quantity is invalid. No purchase or inventory changes were made.`);
+          }
+          if (qty < 0) {
+            throw new Error(`Cannot save this purchase: ${change.itemId} at ${shop} would have ${qty} on hand after reconciliation. No purchase or inventory changes were made.`);
+          }
+        }
+        const currentQty = currentByShop.Burnsville + currentByShop.Fridley;
+        const nextQty = nextByShop.Burnsville + nextByShop.Fridley;
+        const currentCostCents = Math.round((Number(item.avgCost) || 0) * 100);
+        const adjustedValueCents = currentCostCents * currentQty + change.valueDeltaCents;
+        let nextAvgCostCents;
+        if (nextQty === 0) {
+          nextAvgCostCents = 0;
+        } else if (adjustedValueCents >= 0) {
+          nextAvgCostCents = Math.round(adjustedValueCents / nextQty);
+        } else {
+          const remainingPurchases = (state.purchases || []).filter(p =>
+            p.purchaseId !== previousPurchase?.purchaseId &&
+            p.itemId === change.itemId &&
+            getPurchaseType(p) === 'equipment'
+          );
+          if (nextPurchase && nextPurchase.itemId === change.itemId && getPurchaseType(nextPurchase) === 'equipment') {
+            remainingPurchases.push(nextPurchase);
+          }
+          const receiptQty = remainingPurchases.reduce((sum, p) => sum + getPurchaseQuantity(p), 0);
+          const receiptValue = remainingPurchases.reduce((sum, p) => sum + getPurchaseTotalCents(p), 0);
+          nextAvgCostCents = receiptQty > 0 ? Math.round(receiptValue / receiptQty) : currentCostCents;
+        }
+        updates.push({ item, nextByShop, nextAvgCostCents, change });
+      }
+      return updates;
+    }
+
+    function applyEquipmentPurchasePlan(updates) {
+      updates.forEach(({ item, nextByShop, nextAvgCostCents }) => {
+        item.burnsvilleQty = nextByShop.Burnsville;
+        item.fridleyQty = nextByShop.Fridley;
+        item.avgCost = nextAvgCostCents / 100;
+      });
+    }
+
+    function logPurchaseChange(purchase, updates, action) {
+      const notes = `${action}: ${purchase.description || purchase.vendor}; ${getPurchaseQuantity(purchase)} × ${formatMoneyCents(getPurchaseUnitCostCents(purchase))} = ${formatMoneyCents(getPurchaseTotalCents(purchase))}`;
+      if (updates.length) {
+        updates.forEach(({ change }) => {
+          const qtyDelta = change.qtyByShop.Burnsville + change.qtyByShop.Fridley;
+          logTransaction({
+            shop: change.qtyByShop.Burnsville && change.qtyByShop.Fridley ? 'Both' : change.qtyByShop.Burnsville ? 'Burnsville' : change.qtyByShop.Fridley ? 'Fridley' : purchase.shop,
+            lane: 'Equipment',
+            itemId: change.itemId,
+            txnType: `Purchase ${action}`,
+            qtyDelta,
+            notes
+          });
+        });
+      } else if (getPurchaseType(purchase) === 'equipment') {
+        logTransaction({ shop: purchase.shop, lane: 'Equipment', itemId: purchase.itemId, txnType: `Purchase ${action}`, qtyDelta: 0, notes });
+      }
+      if (getPurchaseType(purchase) === 'miscellaneous') {
+        logTransaction({
+          shop: purchase.shop,
+          lane: 'Purchases',
+          itemId: purchase.purchaseId,
+          txnType: `Miscellaneous Purchase ${action}`,
+          qtyDelta: 0,
+          notes
+        });
+      }
+    }
+
+    function handleSavePurchase(e) {
+      e.preventDefault();
+      const type = document.getElementById('pur-type').value;
+      const shop = document.getElementById('pur-shop').value;
+      const vendor = document.getElementById('pur-vendor').value.trim();
+      const description = document.getElementById('pur-description').value.trim();
+      const qty = Number(document.getElementById('pur-qty').value);
+      const unitCostCents = parseMoneyInputToCents(document.getElementById('pur-unit-cost').value);
+      const date = document.getElementById('pur-date').value;
+      const itemId = type === 'equipment' ? document.getElementById('pur-item-id').value : '';
+      const category = type === 'miscellaneous' ? document.getElementById('pur-category').value.trim() : '';
+      const parsedDate = Date.parse(`${date}T00:00:00Z`);
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isFinite(parsedDate) &&
+        new Date(parsedDate).toISOString().slice(0, 10) === date;
+
+      if (!['equipment', 'miscellaneous'].includes(type) || !['Burnsville', 'Fridley'].includes(shop)) {
+        return showToast('Choose a valid purchase type and shop.', 'error');
+      }
+      if (!vendor || !description || !Number.isSafeInteger(qty) || qty <= 0 || unitCostCents === null || !validDate) {
+        return showToast('Enter a vendor, description, valid purchase date, whole quantity greater than zero, and unit price of zero or more (up to two decimal places).', 'error');
+      }
+      const totalCents = qty * unitCostCents;
+      if (!Number.isSafeInteger(totalCents)) return showToast('Purchase total is too large to save safely.', 'error');
+      if (type === 'equipment' && !(state.equipment || []).some(item => item.id === itemId)) {
+        return showToast('Select an existing inventory item for an equipment purchase.', 'error');
+      }
+      if (type === 'miscellaneous' && !category) return showToast('Enter a category for this one-time purchase.', 'error');
+
+      const existing = editingPurchaseId
+        ? (state.purchases || []).find(p => p.purchaseId === editingPurchaseId)
+        : null;
+      if (editingPurchaseId && !existing) return showToast('This purchase no longer exists. Refresh the list and try again.', 'error');
+      const purchase = {
+        purchaseId: existing?.purchaseId || `PUR-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        type,
+        date,
+        shop,
+        itemId,
+        vendor,
+        description,
+        category,
+        orderRef: document.getElementById('pur-order-ref').value.trim(),
+        qty,
+        unitCostCents,
+        unitCost: unitCostCents / 100,
+        notes: document.getElementById('pur-notes').value.trim()
+      };
+
+      let updates;
+      try {
+        updates = getEquipmentPurchasePlan(existing || null, purchase);
+      } catch (err) {
+        return showToast(err.message, 'error');
+      }
+      applyEquipmentPurchasePlan(updates);
+      if (!Array.isArray(state.purchases)) state.purchases = [];
+      if (existing) {
+        const index = state.purchases.findIndex(p => p.purchaseId === existing.purchaseId);
+        state.purchases[index] = purchase;
+      } else {
+        state.purchases.unshift(purchase);
+      }
+      logPurchaseChange(purchase, updates, existing ? 'Edited' : 'Added');
+      cancelPurchaseEdit();
+      saveState();
+      renderAll();
+      showToast(existing ? 'Purchase updated and inventory reconciled.' : 'Purchase saved.');
+    }
+
+    function editPurchase(purchaseId) {
+      const purchase = (state.purchases || []).find(p => p.purchaseId === purchaseId);
+      if (!purchase) return showToast('Purchase not found.', 'error');
+      editingPurchaseId = purchase.purchaseId;
+      document.getElementById('pur-type').value = getPurchaseType(purchase);
+      document.getElementById('pur-shop').value = purchase.shop || 'Burnsville';
+      document.getElementById('pur-vendor').value = purchase.vendor || '';
+      document.getElementById('pur-description').value = purchase.description || (state.equipment || []).find(eq => eq.id === purchase.itemId)?.name || 'Purchase';
+      document.getElementById('pur-item-id').value = purchase.itemId || '';
+      document.getElementById('pur-category').value = purchase.category || '';
+      document.getElementById('pur-qty').value = getPurchaseQuantity(purchase);
+      document.getElementById('pur-unit-cost').value = (getPurchaseUnitCostCents(purchase) / 100).toFixed(2);
+      document.getElementById('pur-date').value = purchase.date || todayISO();
+      document.getElementById('pur-order-ref').value = purchase.orderRef || '';
+      document.getElementById('pur-notes').value = purchase.notes || '';
+      document.getElementById('pur-submit-btn').textContent = 'Save Changes';
+      document.getElementById('pur-cancel-edit-btn').classList.remove('hidden');
+      updatePurchaseFormType();
+      document.getElementById('purchase-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function cancelPurchaseEdit() {
+      editingPurchaseId = '';
+      const form = document.getElementById('purchase-form');
+      if (form) form.reset();
+      const date = document.getElementById('pur-date');
+      if (date) date.value = todayISO();
+      const submit = document.getElementById('pur-submit-btn');
+      if (submit) submit.textContent = 'Save Purchase';
+      document.getElementById('pur-cancel-edit-btn')?.classList.add('hidden');
+      updatePurchaseFormType();
+    }
+
+    function deletePurchase(purchaseId) {
+      const index = (state.purchases || []).findIndex(p => p.purchaseId === purchaseId);
+      if (index < 0) return showToast('Purchase not found.', 'error');
+      const purchase = state.purchases[index];
+      if (!window.confirm(`Delete this ${getPurchaseType(purchase) === 'equipment' ? 'equipment' : 'miscellaneous'} purchase? Equipment inventory and average cost will be reconciled.`)) return;
+      let updates;
+      try {
+        updates = getEquipmentPurchasePlan(purchase, null);
+      } catch (err) {
+        return showToast(err.message, 'error');
+      }
+      applyEquipmentPurchasePlan(updates);
+      state.purchases.splice(index, 1);
+      logPurchaseChange(purchase, updates, 'Deleted');
+      if (editingPurchaseId === purchaseId) cancelPurchaseEdit();
+      saveState();
+      renderAll();
+      showToast('Purchase deleted and inventory reconciled.');
+    }
+
+    function purchaseActionArgument(purchaseId) {
+      return escapeHtml(JSON.stringify(String(purchaseId || '')));
+    }
+
     function renderPurchases() {
       const tbody = document.getElementById('purchases-tbody');
-      const summary = document.getElementById('vendor-spend-summary');
-      const rows = (state.purchases || []).filter(p => state.shopFilter === 'All' || p.shop === state.shopFilter);
+      const summary = document.getElementById('purchase-spend-summary');
+      const search = String(document.getElementById('pur-search')?.value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('pur-filter-type')?.value || 'All';
+      const shopFilter = document.getElementById('pur-filter-shop')?.value || 'All';
+      const rows = (state.purchases || []).filter(p => {
+        const type = getPurchaseType(p);
+        const eq = (state.equipment || []).find(item => item.id === p.itemId);
+        const haystack = [
+          p.purchaseId, p.description, p.itemId, eq?.name, p.vendor, p.category, p.notes, p.orderRef, p.shop, p.date
+        ].join(' ').toLowerCase();
+        return (state.shopFilter === 'All' || p.shop === state.shopFilter) &&
+          (shopFilter === 'All' || p.shop === shopFilter) &&
+          (typeFilter === 'All' || type === typeFilter) &&
+          (!search || haystack.includes(search));
+      });
       if (summary) {
-        const totalSpend = rows.reduce((s, p) => s + (Number(p.qty) || 0) * (Number(p.unitCost) || 0), 0);
-        summary.innerHTML = `<span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-extrabold">Total Spend: $${totalSpend.toFixed(2)}</span>`;
+        const total = purchases => purchases.reduce((sum, purchase) => sum + getPurchaseTotalCents(purchase), 0);
+        const values = [
+          ['Filtered Spend', total(rows)],
+          ['Burnsville', total(rows.filter(p => p.shop === 'Burnsville'))],
+          ['Fridley', total(rows.filter(p => p.shop === 'Fridley'))],
+          ['Shop & Equipment', total(rows.filter(p => getPurchaseType(p) === 'equipment'))],
+          ['Miscellaneous', total(rows.filter(p => getPurchaseType(p) === 'miscellaneous'))]
+        ];
+        summary.innerHTML = values.map(([label, amount]) =>
+          `<span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-extrabold">${escapeHtml(label)}: ${formatMoneyCents(amount)}</span>`
+        ).join('');
       }
       if (!tbody) return;
       tbody.innerHTML = rows.map(p => {
-        const eq = state.equipment.find(e => e.id === p.itemId);
-        const line = (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
+        const type = getPurchaseType(p);
+        const eq = (state.equipment || []).find(item => item.id === p.itemId);
+        const itemLabel = type === 'equipment'
+          ? `${escapeHtml(p.itemId || '')}${eq ? ` — ${escapeHtml(eq.name)}` : ''}`
+          : escapeHtml(p.description || 'One-time purchase');
+        const detail = [p.notes, p.orderRef ? `Ref: ${p.orderRef}` : ''].filter(Boolean).join(' · ');
+        const argument = purchaseActionArgument(p.purchaseId);
         return `<tr class="hover:bg-slate-50">
-          <td class="py-2 px-2 font-mono text-[11px] text-slate-500">${escapeHtml(p.date)}</td>
-          <td class="py-2 px-2 font-bold">${escapeHtml(p.shop)}</td>
-          <td class="py-2 px-2"><span class="font-mono font-bold">${escapeHtml(p.itemId)}</span> ${eq ? `— ${escapeHtml(eq.name)}` : ''}</td>
-          <td class="py-2 px-2">${escapeHtml(p.vendor)}${p.orderRef ? ` <span class="text-slate-400">(${escapeHtml(p.orderRef)})</span>` : ''}</td>
-          <td class="py-2 px-2 font-bold">${p.qty}</td>
-          <td class="py-2 px-2 font-mono">$${Number(p.unitCost || 0).toFixed(2)}</td>
-          <td class="py-2 px-2 font-mono font-bold text-emerald-700">$${line.toFixed(2)}</td>
+          <td class="py-2 px-2 font-bold">${type === 'equipment' ? 'Shop &amp; Equipment' : 'Miscellaneous'}</td>
+          <td class="py-2 px-2 font-mono text-[11px] text-slate-500">${escapeHtml(p.date || '')}</td>
+          <td class="py-2 px-2 font-bold">${escapeHtml(p.shop || '')}</td>
+          <td class="py-2 px-2">${itemLabel}${p.description && type === 'equipment' ? `<div class="text-[11px] text-slate-500">${escapeHtml(p.description)}</div>` : ''}</td>
+          <td class="py-2 px-2">${escapeHtml(type === 'equipment' ? (eq?.category || '') : (p.category || ''))}</td>
+          <td class="py-2 px-2">${escapeHtml(p.vendor || '')}</td>
+          <td class="py-2 px-2 font-bold">${getPurchaseQuantity(p)}</td>
+          <td class="py-2 px-2 font-mono">${formatMoneyCents(getPurchaseUnitCostCents(p))}</td>
+          <td class="py-2 px-2 font-mono font-bold text-emerald-700">${formatMoneyCents(getPurchaseTotalCents(p))}</td>
+          <td class="py-2 px-2 text-slate-600">${escapeHtml(detail)}</td>
+          <td class="py-2 px-2 text-right whitespace-nowrap">
+            <button type="button" onclick="editPurchase(${argument})" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">Edit</button>
+            <button type="button" onclick="deletePurchase(${argument})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold">Delete</button>
+          </td>
         </tr>`;
-      }).join('') || `<tr><td colspan="7" class="py-4 text-center text-slate-400">No purchases logged.</td></tr>`;
+      }).join('') || `<tr><td colspan="11" class="py-4 text-center text-slate-400">No purchases match these filters.</td></tr>`;
     }
 
     function setWinterSubView(sub) {
@@ -2750,7 +3130,6 @@ function doGet() {
       setVal('supabase-anon-key', cfg.supabaseAnonKey || '');
       setVal('supabase-workspace-id', cfg.workspaceId || DEFAULT_WORKSPACE_ID);
       setVal('sync-manager-name', cfg.managerName || '');
-      setVal('sync-manager-pin', cfg.managerPin || '1234');
       setVal('sync-auto-interval', String(cfg.autoPullSeconds || 0));
       const pushChk = document.getElementById('sync-auto-push');
       if (pushChk) pushChk.checked = Boolean(cfg.autoPush);
@@ -2809,7 +3188,7 @@ function doGet() {
 
     function handleSaveSyncConfig(e) {
       e.preventDefault();
-      if (!requireManagerAccess('changing sync or PIN settings')) return;
+      if (!requireManagerAccess('changing sync settings')) return;
       const supabaseUrl = (document.getElementById('supabase-project-url')?.value || '').trim();
       const supabaseAnonKey = (document.getElementById('supabase-anon-key')?.value || '').trim();
       if (supabaseUrl && supabaseUrl !== DEFAULT_SUPABASE_URL) {
@@ -2827,7 +3206,6 @@ function doGet() {
         workspaceId: (document.getElementById('supabase-workspace-id')?.value || '').trim() || DEFAULT_WORKSPACE_ID,
         lastSeenAt: state.syncConfig?.lastSeenAt || nowTimestamp(),
         managerName: (document.getElementById('sync-manager-name')?.value || '').trim(),
-        managerPin: (document.getElementById('sync-manager-pin')?.value || '').trim() || (state.syncConfig?.managerPin || '1234'),
         remoteUpdatedAt: state.syncConfig?.remoteUpdatedAt || '',
         autoPush: Boolean(document.getElementById('sync-auto-push')?.checked),
         pullOnOpen: true,
@@ -2920,26 +3298,7 @@ function doGet() {
       else { await pushStateToBridge(true); await pullLatestFromBridge(false); }
     }
 
-    function handleAddPurchase(e) {
-      e.preventDefault();
-      const shop = document.getElementById('pur-shop').value;
-      const itemId = document.getElementById('pur-item-id').value;
-      const vendor = document.getElementById('pur-vendor').value.trim();
-      const orderRef = document.getElementById('pur-order-ref').value.trim();
-      const qty = parseInt(document.getElementById('pur-qty').value, 10) || 1;
-      const unitCost = parseFloat(document.getElementById('pur-unit-cost').value) || 0;
-      state.purchases.unshift({ purchaseId: `PUR-${200 + state.purchases.length + 1}`, date: todayISO(), shop, itemId, vendor, orderRef, qty, unitCost });
-      const eq = state.equipment.find(x => x.id === itemId);
-      if (eq) {
-        if (shop === 'Burnsville') eq.burnsvilleQty += qty; else eq.fridleyQty += qty;
-        const matching = state.purchases.filter(p => p.itemId === itemId);
-        eq.avgCost = Number((matching.reduce((s, p) => s + Number(p.unitCost || 0), 0) / matching.length).toFixed(2));
-      }
-      logTransaction({ shop, lane: 'Equipment', itemId, txnType: 'Purchase Receipt', qtyDelta: qty, notes: `Received ${qty} from ${vendor}` });
-      e.target.reset();
-      saveState();
-      renderAll();
-    }
+    function handleAddPurchase(e) { return handleSavePurchase(e); }
 
     function renderTransfersAndReorders() {
       const box = document.getElementById('reorder-list-container');
@@ -3164,6 +3523,9 @@ function doGet() {
       }
       const purSel = document.getElementById('pur-item-id');
       if (purSel) purSel.innerHTML = state.equipment.map(e => `<option value="${e.id}">${e.id} — ${escapeHtml(e.name)}</option>`).join('');
+      const purDate = document.getElementById('pur-date');
+      if (purDate && !purDate.value) purDate.value = todayISO();
+      updatePurchaseFormType();
       const asgSel = document.getElementById('asg-uniform-id');
       if (asgSel) asgSel.innerHTML = state.uniforms.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(u.size)})</option>`).join('');
       const trfSel = document.getElementById('trf-item-id');
