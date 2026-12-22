@@ -1343,7 +1343,9 @@ function doGet() {
         settingsInactivityTimer = null;
       }
       if (wasUnlocked && currentSession?.sessionToken && getEdgeFunctionUrl()) {
-        callTrackerSyncEdge('lock_settings', {}).catch(() => {});
+        callTrackerSyncEdge('lock_settings', {}).catch((err) => {
+          showToast(err?.message || 'Unable to confirm Settings Mode was locked on the server.', 'error');
+        });
       }
       if (wasUnlocked && !silent) {
         logTransaction({ shop: state?.shopFilter || 'All', lane: 'Settings', itemId: 'SETTINGS', txnType: 'Settings Locked', qtyDelta: 0, notes: 'Settings Mode locked' });
