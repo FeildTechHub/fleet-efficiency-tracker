@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-pt-20 md:scroll-pt-36">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,21 +11,6 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    #primary-navigation,
-    #mobile-sticky-nav {
-      flex-wrap: nowrap;
-      min-width: 0;
-      overflow-x: auto;
-      gap: 0.375rem;
-      overscroll-behavior-x: contain;
-      touch-action: pan-x pan-y;
-      -webkit-overflow-scrolling: touch;
-    }
-    #primary-navigation > .nav-tab,
-    #mobile-sticky-nav > .nav-tab {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
 
     /* Print Shop Packet Mode */
     @media print {
@@ -118,61 +103,29 @@
       </div>
 
       <!-- Grouped Primary Navigation Bar -->
-      <nav id="primary-navigation" aria-label="Primary pages (desktop)" class="hidden md:flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950">
-          1. Shop &amp; Equipment
-        </button>
-        <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">
-          2. Winter Work
-        </button>
-        <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          3. Uniforms &amp; Techs
-        </button>
-        <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          4. Transfers &amp; Reorder
-        </button>
-        <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          5. Purchase &amp; Pricing
-        </button>
-        <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          6. Quick Add &amp; Logs
-        </button>
-        <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          7. Photos &amp; Import
-        </button>
-        <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">
-          8. Live Sync &amp; Handoff
-        </button>
+      <nav aria-label="Primary pages (desktop)" class="hidden md:flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950 ring-2 ring-amber-200/80 shadow-sm">1. Shop &amp; Equipment</button>
+        <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">2. Winter Work</button>
+        <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">3. Uniforms &amp; Techs</button>
+        <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">4. Transfers &amp; Reorder</button>
+        <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">5. Purchase &amp; Pricing</button>
+        <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">6. Quick Add &amp; Logs</button>
+        <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">7. Photos &amp; Import</button>
+        <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">8. Live Sync &amp; Handoff</button>
       </nav>
     </div>
   </header>
 
-  <!-- ==================== MOBILE STICKY PAGE NAVIGATION ==================== -->
+  <!-- ==================== MOBILE STICKY NAVIGATION (OUTSIDE HEADER) ==================== -->
   <nav id="mobile-sticky-nav" aria-label="Primary pages (mobile)" class="md:hidden sticky top-0 z-40 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-3 py-2 bg-slate-900/95 backdrop-blur border-b border-slate-800 shadow-md">
-    <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950">
-          1. Shop &amp; Equipment
-        </button>
-    <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">
-          2. Winter Work
-        </button>
-    <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          3. Uniforms &amp; Techs
-        </button>
-    <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          4. Transfers &amp; Reorder
-        </button>
-    <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          5. Purchase &amp; Pricing
-        </button>
-    <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          6. Quick Add &amp; Logs
-        </button>
-    <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">
-          7. Photos &amp; Import
-        </button>
-    <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">
-          8. Live Sync &amp; Handoff
-        </button>
+    <button type="button" onclick="switchTab('equipment')" data-tab="equipment" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-950 ring-2 ring-amber-200/80 shadow-sm">1. Shop &amp; Equipment</button>
+    <button type="button" onclick="switchTab('winter')" data-tab="winter" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:text-white hover:bg-slate-800">2. Winter Work</button>
+    <button type="button" onclick="switchTab('uniforms')" data-tab="uniforms" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">3. Uniforms &amp; Techs</button>
+    <button type="button" onclick="switchTab('transfers')" data-tab="transfers" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">4. Transfers &amp; Reorder</button>
+    <button type="button" onclick="switchTab('purchases')" data-tab="purchases" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">5. Purchase &amp; Pricing</button>
+    <button type="button" onclick="switchTab('logs')" data-tab="logs" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">6. Quick Add &amp; Logs</button>
+    <button type="button" onclick="switchTab('photos')" data-tab="photos" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-slate-300 hover:text-white hover:bg-slate-800">7. Photos &amp; Import</button>
+    <button type="button" onclick="switchTab('sync')" data-tab="sync" class="nav-tab whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold transition text-sky-300 hover:text-white hover:bg-slate-800">8. Live Sync &amp; Handoff</button>
   </nav>
 
   <!-- ==================== MAIN WORKSPACE ==================== -->
@@ -1551,6 +1504,8 @@ function doGet() {
       renderLoginEmployeeDropdown();
       openSettingsHubModal();
     }
+
+
 
     function getAllEquipmentCategories() {
       const defaults = ['Aeration Wear', 'Hydraulics & Belts', 'Spray System', 'Fluids & Lubes', 'Shop Tools & Safety'];
@@ -3053,6 +3008,12 @@ function doGet() {
     ];
 
     state = loadState();
+    // Remove the retired local Settings PIN value; Settings now uses the
+    // authenticated manager's employee ID through server-side reauthorization.
+    if (state.syncConfig && Object.prototype.hasOwnProperty.call(state.syncConfig, 'managerPin')) {
+      delete state.syncConfig.managerPin;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
     let autoPullTimer = null;
     let pendingUploadPhotoData = '';
 
@@ -3070,7 +3031,7 @@ function doGet() {
             uniformViewMode: parsed.uniformViewMode || 'cards',
             syncConfig: Object.assign({
               endpointUrl: '', supabaseUrl: '', supabaseAnonKey: '', workspaceId: DEFAULT_WORKSPACE_ID,
-              lastSeenAt: nowTimestamp(), managerName: '', managerPin: '1234', remoteUpdatedAt: '',
+              lastSeenAt: nowTimestamp(), managerName: '', remoteUpdatedAt: '',
               autoPush: true, pullOnOpen: true, autoPullSeconds: 0, lastSyncedAt: '', lastDirection: '', pendingSync: false
             }, parsed.syncConfig || {}),
             employees: Array.isArray(parsed.employees) ? parsed.employees : [],
@@ -3092,7 +3053,7 @@ function doGet() {
         equipmentViewMode: 'cards', uniformViewMode: 'cards',
         syncConfig: {
           endpointUrl: '', supabaseUrl: '', supabaseAnonKey: '', workspaceId: DEFAULT_WORKSPACE_ID,
-          lastSeenAt: nowTimestamp(), managerName: '', managerPin: '1234', remoteUpdatedAt: '',
+          lastSeenAt: nowTimestamp(), managerName: '', remoteUpdatedAt: '',
           autoPush: true, pullOnOpen: true, autoPullSeconds: 0, lastSyncedAt: '', lastDirection: '', pendingSync: false
         },
         employees: [],
@@ -3206,7 +3167,7 @@ function doGet() {
         workspaceId: (document.getElementById('supabase-workspace-id')?.value || '').trim() || DEFAULT_WORKSPACE_ID,
         lastSeenAt: state.syncConfig?.lastSeenAt || nowTimestamp(),
         managerName: (document.getElementById('sync-manager-name')?.value || '').trim(),
-        remoteUpdatedAt: state.syncConfig?.remoteUpdatedAt || '',
+          remoteUpdatedAt: state.syncConfig?.remoteUpdatedAt || '',
         autoPush: Boolean(document.getElementById('sync-auto-push')?.checked),
         pullOnOpen: true,
         autoPullSeconds: parseInt(document.getElementById('sync-auto-interval')?.value || '0', 10) || 0,
@@ -3250,6 +3211,7 @@ function doGet() {
             workspaceId: state.syncConfig.workspaceId,
             pendingSync: false
           });
+          delete savedCfg.managerPin;
           state = Object.assign({}, state, resp.state, { syncConfig: savedCfg });
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
           renderAll();
