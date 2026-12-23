@@ -2569,6 +2569,7 @@ function doGet() {
 
       if (kpi) {
         const readyCount = shopScopedAssets.filter(a => a.status === 'Ready / Complete').length;
+        const activeWosCount = shopScopedWos.filter(w => w.status !== 'Ready / Complete').length;
         const inProgCount = shopScopedWos.filter(w => w.status === 'In Progress').length;
         const qaCount = shopScopedWos.filter(w => w.status === 'QA Sign-Off').length;
         const atVendor = shopScopedVendors.filter(v => v.status === 'At Vendor').length;
@@ -2577,7 +2578,7 @@ function doGet() {
         kpi.innerHTML = [
           { label: 'Total Fleet', val: `${shopScopedAssets.length}`, sub: `${vehicles}V / ${equip}E`, cls: 'bg-slate-50 border-slate-200' },
           { label: 'Ready / Complete', val: `${readyCount}`, sub: 'Assets cleared', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' },
-          { label: 'Active WOs', val: `${shopScopedWos.length}`, sub: `${inProgCount} in progress`, cls: 'bg-amber-50 border-amber-200 text-amber-950' },
+          { label: 'Active WOs', val: `${activeWosCount}`, sub: `${inProgCount} in progress`, cls: 'bg-amber-50 border-amber-200 text-amber-950' },
           { label: 'QA Sign-Off', val: `${qaCount}`, sub: 'Needs check-off', cls: 'bg-sky-50 border-sky-200 text-sky-900' },
           { label: 'At 3rd-Party', val: `${atVendor}`, sub: 'Outside vendor', cls: 'bg-purple-50 border-purple-200 text-purple-900' },
           { label: 'Shop Filter', val: state.shopFilter, sub: 'Active view', cls: 'bg-white border-slate-200' }
@@ -2712,9 +2713,15 @@ function doGet() {
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(wo.woId)} • ${escapeHtml(wo.assetId)} — ${escapeHtml(wo.packetTitle)}</h3>
-            <p class="text-xs text-slate-500">${escapeHtml(wo.shop)} • Lead: ${escapeHtml(wo.assignedTech)} • Status: ${escapeHtml(wo.status)}</p>
+            <p class="text-xs text-slate-500">${escapeHtml(wo.shop)} • Lead: ${escapeHtml(wo.assignedTech)} • Current status: ${escapeHtml(wo.status)}</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <div>
+          <label for="wo-status-select" class="block text-xs font-bold mb-1">Work Order Status</label>
+          <select id="wo-status-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+            ${['Pending', 'In Progress', 'QA Sign-Off', 'Ready / Complete'].map(status => `<option value="${escapeHtml(status)}" ${wo.status === status ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}
+          </select>
         </div>
         <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
           ${(wo.steps || []).map((s, idx) => `
@@ -2728,10 +2735,40 @@ function doGet() {
           `).join('')}
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="saveWorkOrderStatus('${escapeHtml(wo.woId)}')" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">Save Status</button>
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Done</button>
         </div>
       `;
       document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function saveWorkOrderStatus(woId) {
+      const wo = (state.workOrders || []).find(w => w.woId === woId);
+      if (!wo) {
+        showToast('Work order not found.', 'error');
+        return;
+      }
+      const newStatus = document.getElementById('wo-status-select')?.value;
+      const validStatuses = ['Pending', 'In Progress', 'QA Sign-Off', 'Ready / Complete'];
+      if (!validStatuses.includes(newStatus)) {
+        showToast('Select a valid work order status.', 'error');
+        return;
+      }
+      if (wo.status === newStatus) return;
+      const previousStatus = wo.status;
+      wo.status = newStatus;
+      logTransaction({
+        shop: wo.shop,
+        lane: 'Winter Work',
+        itemId: wo.woId,
+        txnType: 'Work Order Status Changed',
+        qtyDelta: 0,
+        linkedTaskId: wo.woId,
+        notes: `${wo.woId} status changed from ${previousStatus} to ${newStatus}`
+      });
+      saveState();
+      renderAll();
+      openShopPacketChecklistModal(woId);
     }
 
     function toggleWoStep(woId, idx, checked) {
