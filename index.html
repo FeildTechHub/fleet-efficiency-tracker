@@ -1429,15 +1429,50 @@ function doGet() {
     function openSettingsHubModal() {
       if (!requireManagerAccess('opening Settings Hub')) return;
       const emps = getEmployees();
+      const equipment = Array.isArray(state.equipment) ? state.equipment : [];
       const box = document.getElementById('modal-box');
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="text-base font-extrabold text-slate-900">Settings Hub (Unlocked)</h3>
-            <p class="text-xs text-slate-500">Manage employee accounts or return to Normal Mode.</p>
+            <p class="text-xs text-slate-500">Manage equipment and employee accounts, or return to Normal Mode.</p>
           </div>
           <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
         </div>
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-900">Equipment Inventory</h4>
+              <p class="text-[11px] text-slate-500">Names can be changed without changing IDs or stock. Archived items stay in purchase history.</p>
+            </div>
+            <span class="text-[11px] font-bold text-slate-500">${equipment.filter(item => item.status !== 'Archived').length} active</span>
+          </div>
+          <form onsubmit="handleAddEquipment(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <input id="settings-eq-name" type="text" required maxlength="160" placeholder="Equipment name *" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold" />
+            <input id="settings-eq-sku" type="text" maxlength="80" placeholder="SKU (optional)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono" />
+            <input id="settings-eq-category" type="text" maxlength="100" placeholder="Category (optional)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+            <input id="settings-eq-tags" type="text" maxlength="240" placeholder="Tags (comma separated)" class="px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+            <button type="submit" class="sm:col-span-2 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold">Add Equipment</button>
+          </form>
+          <div class="space-y-1.5 text-xs max-h-56 overflow-y-auto pr-1">
+            ${equipment.map(item => {
+              const archived = item.status === 'Archived';
+              const idArg = escapeHtml(JSON.stringify(String(item.id || '')));
+              return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-900 truncate">${escapeHtml(item.name || 'Unnamed equipment')} <span class="font-mono text-[10px] text-slate-500">${escapeHtml(item.id || '')}</span></div>
+                  <div class="text-[10px] text-slate-500">${escapeHtml(item.sku || 'No SKU')} · ${escapeHtml(item.category || 'Uncategorized')} · BV ${Number(item.burnsvilleQty) || 0} / FR ${Number(item.fridleyQty) || 0}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${archived ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-800'}">${archived ? 'Archived' : 'Active'}</span>
+                  <button type="button" onclick="openEditEquipmentModal(${idArg})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold">Edit</button>
+                  ${archived ? '' : `<button type="button" onclick="archiveEquipmentItem(${idArg})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">Archive</button>`}
+                </div>
+              </div>`;
+            }).join('') || `<div class="p-3 text-center text-slate-400">No equipment items in the catalog.</div>`}
+          </div>
+        </section>
+        <div class="border-t border-slate-100"></div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <form onsubmit="handleAddEmployee(event)" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
             <div class="font-extrabold text-slate-900">Add Employee Account</div>
@@ -1463,6 +1498,131 @@ function doGet() {
         </div>
       `;
       document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function generateEquipmentId() {
+      const existingIds = new Set((state.equipment || []).map(item => String(item.id || '')));
+      let id = '';
+      do {
+        const uuid = window.crypto?.randomUUID?.();
+        const randomSuffix = uuid || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+        id = `EQP-${randomSuffix.toUpperCase()}`;
+      } while (existingIds.has(id));
+      return id;
+    }
+
+    function handleAddEquipment(e) {
+      e.preventDefault();
+      if (!requireSettingsAccess('adding equipment')) return;
+      const name = String(document.getElementById('settings-eq-name')?.value || '').trim();
+      const sku = String(document.getElementById('settings-eq-sku')?.value || '').trim();
+      const category = String(document.getElementById('settings-eq-category')?.value || '').trim() || 'Shop Tools & Safety';
+      const tags = String(document.getElementById('settings-eq-tags')?.value || '').split(',').map(tag => tag.trim()).filter(Boolean);
+      if (!name) return showToast('Equipment name is required.', 'error');
+
+      if (!Array.isArray(state.equipment)) state.equipment = [];
+      const item = {
+        id: generateEquipmentId(),
+        sku: sku || 'PENDING-SKU',
+        category,
+        name,
+        tags,
+        photoData: '',
+        svgType: 'tine',
+        burnsvilleQty: 0,
+        fridleyQty: 0,
+        usageRate: 2,
+        leadTimeWks: 1,
+        safetyStock: 3,
+        burnsvilleRop: 0,
+        fridleyRop: 0,
+        avgCost: 0,
+        status: 'Active'
+      };
+      ensureEquipmentCategory(category);
+      state.equipment.unshift(item);
+      saveState();
+      renderAll();
+      openSettingsHubModal();
+      showToast(`Added equipment ${name}.`);
+    }
+
+    function openEditEquipmentModal(id) {
+      if (!requireSettingsAccess('editing equipment')) return;
+      const item = (state.equipment || []).find(equipment => equipment.id === id);
+      if (!item) return showToast('Equipment item not found.', 'error');
+      const idArg = escapeHtml(JSON.stringify(String(item.id)));
+      const box = document.getElementById('modal-box');
+      box.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Edit Equipment</h3>
+            <p class="text-xs text-slate-500">The internal ID and inventory quantities will not change.</p>
+          </div>
+          <button type="button" onclick="openSettingsHubModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+        </div>
+        <form onsubmit="handleSaveEquipmentEdit(event, ${idArg})" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="edit-eq-name" class="block font-bold mb-1">Equipment Name *</label>
+              <input id="edit-eq-name" type="text" required maxlength="160" value="${escapeHtml(item.name || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+            </div>
+            <div>
+              <label for="edit-eq-sku" class="block font-bold mb-1">SKU</label>
+              <input id="edit-eq-sku" type="text" maxlength="80" value="${escapeHtml(item.sku || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono" />
+            </div>
+            <div>
+              <label for="edit-eq-category" class="block font-bold mb-1">Category</label>
+              <input id="edit-eq-category" type="text" maxlength="100" value="${escapeHtml(item.category || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+            <div>
+              <label for="edit-eq-tags" class="block font-bold mb-1">Tags (comma separated)</label>
+              <input id="edit-eq-tags" type="text" maxlength="240" value="${escapeHtml((item.tags || []).join(', '))}" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="openSettingsHubModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Save Equipment</button>
+          </div>
+        </form>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function handleSaveEquipmentEdit(e, id) {
+      e.preventDefault();
+      if (!requireSettingsAccess('saving equipment changes')) return;
+      const item = (state.equipment || []).find(equipment => equipment.id === id);
+      if (!item) return showToast('Equipment item not found.', 'error');
+      const name = String(document.getElementById('edit-eq-name')?.value || '').trim();
+      const sku = String(document.getElementById('edit-eq-sku')?.value || '').trim();
+      const category = String(document.getElementById('edit-eq-category')?.value || '').trim() || 'Shop Tools & Safety';
+      const tags = String(document.getElementById('edit-eq-tags')?.value || '').split(',').map(tag => tag.trim()).filter(Boolean);
+      if (!name) return showToast('Equipment name is required.', 'error');
+
+      item.name = name;
+      item.sku = sku || 'PENDING-SKU';
+      item.category = category;
+      item.tags = tags;
+      ensureEquipmentCategory(category);
+      saveState();
+      renderAll();
+      openSettingsHubModal();
+      showToast(`Saved equipment ${name}.`);
+    }
+
+    function archiveEquipmentItem(id) {
+      if (!requireSettingsAccess('archiving equipment')) return;
+      const item = (state.equipment || []).find(equipment => equipment.id === id);
+      if (!item) return showToast('Equipment item not found.', 'error');
+      if (item.status === 'Archived') return;
+      if (!window.confirm(`Archive ${item.name}? It will be unavailable for new purchases. Existing purchase history and inventory quantities will be retained.`)) return;
+
+      item.status = 'Archived';
+      saveState();
+      renderAll();
+      openSettingsHubModal();
+      showToast(`Archived equipment ${item.name}.`);
     }
 
     async function handleAddEmployee(e) {
@@ -1757,7 +1917,7 @@ function doGet() {
                 const bvLow = eq.burnsvilleQty <= eq.burnsvilleRop;
                 const frLow = eq.fridleyQty <= eq.fridleyRop;
                 return `<tr class="hover:bg-slate-50">
-                  <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${escapeHtml(eq.name)}</div><div class="text-[11px] text-slate-500">${escapeHtml(eq.id)} • ${escapeHtml(eq.category)}</div></td>
+                  <td class="py-2.5 px-3"><div class="font-bold text-slate-900">${escapeHtml(eq.name)}${eq.status === 'Archived' ? ` <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 align-middle text-[9px] font-extrabold uppercase tracking-wide text-amber-900">Archived</span>` : ''}</div><div class="text-[11px] text-slate-500">${escapeHtml(eq.id)} • ${escapeHtml(eq.category)}</div></td>
                   <td class="py-2.5 px-3 font-mono font-bold">${escapeHtml(eq.sku)}</td>
                   ${showBv ? `<td class="py-2.5 px-3 font-bold ${bvLow ? 'text-rose-600' : 'text-emerald-700'}">${eq.burnsvilleQty} <span class="text-[10px] text-slate-400">(ROP ${eq.burnsvilleRop})</span></td>` : ''}
                   ${showFr ? `<td class="py-2.5 px-3 font-bold ${frLow ? 'text-rose-600' : 'text-emerald-700'}">${eq.fridleyQty} <span class="text-[10px] text-slate-400">(ROP ${eq.fridleyRop})</span></td>` : ''}
@@ -1787,7 +1947,7 @@ function doGet() {
                   <span class="font-mono text-[10px] font-bold text-slate-500">${escapeHtml(eq.id)} • ${escapeHtml(eq.sku)}</span>
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${escapeHtml(eq.category)}</span>
                 </div>
-                <h3 class="text-xs font-extrabold text-slate-900 mt-0.5">${escapeHtml(eq.name)}</h3>
+                <h3 class="text-xs font-extrabold text-slate-900 mt-0.5">${escapeHtml(eq.name)}${eq.status === 'Archived' ? ` <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 align-middle text-[9px] font-extrabold uppercase tracking-wide text-amber-900">Archived</span>` : ''}</h3>
                 <div class="text-[11px] text-slate-500 mt-1">Avg Cost: <strong class="font-mono">$${Number(eq.avgCost || 0).toFixed(2)}</strong></div>
               </div>
             </div>
@@ -2219,15 +2379,17 @@ function doGet() {
       }
       const totalCents = qty * unitCostCents;
       if (!Number.isSafeInteger(totalCents)) return showToast('Purchase total is too large to save safely.', 'error');
-      if (type === 'equipment' && !(state.equipment || []).some(item => item.id === itemId)) {
-        return showToast('Select an existing inventory item for an equipment purchase.', 'error');
-      }
-      if (type === 'miscellaneous' && !category) return showToast('Enter a category for this one-time purchase.', 'error');
-
       const existing = editingPurchaseId
         ? (state.purchases || []).find(p => p.purchaseId === editingPurchaseId)
         : null;
       if (editingPurchaseId && !existing) return showToast('This purchase no longer exists. Refresh the list and try again.', 'error');
+      const equipmentItem = (state.equipment || []).find(item => item.id === itemId);
+      if (type === 'equipment' && (!equipmentItem ||
+          (equipmentItem.status === 'Archived' && existing?.itemId !== itemId))) {
+        return showToast('Select an active inventory item for a new equipment purchase. Archived equipment can only remain on its existing purchase.', 'error');
+      }
+      if (type === 'miscellaneous' && !category) return showToast('Enter a category for this one-time purchase.', 'error');
+
       const purchase = {
         purchaseId: existing?.purchaseId || `PUR-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         type,
@@ -2273,6 +2435,7 @@ function doGet() {
       document.getElementById('pur-shop').value = purchase.shop || 'Burnsville';
       document.getElementById('pur-vendor').value = purchase.vendor || '';
       document.getElementById('pur-description').value = purchase.description || (state.equipment || []).find(eq => eq.id === purchase.itemId)?.name || 'Purchase';
+      populatePurchaseEquipmentOptions(getPurchaseType(purchase) === 'equipment' ? purchase.itemId : '');
       document.getElementById('pur-item-id').value = purchase.itemId || '';
       document.getElementById('pur-category').value = purchase.category || '';
       document.getElementById('pur-qty').value = getPurchaseQuantity(purchase);
@@ -2290,6 +2453,7 @@ function doGet() {
       editingPurchaseId = '';
       const form = document.getElementById('purchase-form');
       if (form) form.reset();
+      populatePurchaseEquipmentOptions();
       const date = document.getElementById('pur-date');
       if (date) date.value = todayISO();
       const submit = document.getElementById('pur-submit-btn');
@@ -3331,9 +3495,10 @@ function doGet() {
       const fQty = parseInt(document.getElementById('qa-f-qty').value, 10) || 0;
       const rop = parseInt(document.getElementById('qa-rop').value, 10) || 5;
       if (lane === 'equipment') {
+        if (!Array.isArray(state.equipment)) state.equipment = [];
         const finalCat = cat || 'Shop Tools & Safety';
         ensureEquipmentCategory(finalCat);
-        const newId = `EQP-${String(state.equipment.length + 1).padStart(3, '0')}`;
+        const newId = generateEquipmentId();
         state.equipment.unshift({ id: newId, sku: sku || 'PENDING-SKU', category: finalCat, name, tags, photoData: '', svgType: 'tine', burnsvilleQty: bQty, fridleyQty: fQty, usageRate: 2, leadTimeWks: 1, safetyStock: 3, burnsvilleRop: rop, fridleyRop: rop, avgCost: 0, status: 'Active' });
       } else {
         const newId = `UNI-${String(state.uniforms.length + 1).padStart(3, '0')}`;
@@ -3462,6 +3627,7 @@ function doGet() {
     }
 
     function openEditCatalogItemModal(lane, id) {
+      if (lane === 'equipment') return openEditEquipmentModal(id);
       if (!requireManagerAccess('editing catalog items')) return;
       const item = lane === 'equipment' ? state.equipment.find(e => e.id === id) : state.uniforms.find(u => u.id === id);
       if (!item) return;
@@ -3485,8 +3651,7 @@ function doGet() {
         const packets = getShopPackets();
         wntPktFilter.innerHTML = `<option value="All">All ${packets.length} Shop Packets</option>` + packets.map(p => `<option value="${escapeHtml(p.packetId)}">${escapeHtml(p.packetId)}: ${escapeHtml(p.title)}</option>`).join('');
       }
-      const purSel = document.getElementById('pur-item-id');
-      if (purSel) purSel.innerHTML = state.equipment.map(e => `<option value="${e.id}">${e.id} — ${escapeHtml(e.name)}</option>`).join('');
+      populatePurchaseEquipmentOptions();
       const purDate = document.getElementById('pur-date');
       if (purDate && !purDate.value) purDate.value = todayISO();
       updatePurchaseFormType();
@@ -3494,6 +3659,20 @@ function doGet() {
       if (asgSel) asgSel.innerHTML = state.uniforms.map(u => `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(u.size)})</option>`).join('');
       const trfSel = document.getElementById('trf-item-id');
       if (trfSel) trfSel.innerHTML = state.equipment.map(e => `<option value="${e.id}">${e.id} — ${escapeHtml(e.name)}</option>`).join('');
+    }
+
+    function populatePurchaseEquipmentOptions(includeArchivedItemId = '') {
+      const itemSelect = document.getElementById('pur-item-id');
+      if (!itemSelect) return;
+      const previousValue = includeArchivedItemId || itemSelect.value || '';
+      const equipment = (state.equipment || []).filter(item =>
+        item.status !== 'Archived' || item.id === includeArchivedItemId
+      );
+      itemSelect.innerHTML = equipment.map(item => {
+        const archivedLabel = item.status === 'Archived' ? ' (Archived)' : '';
+        return `<option value="${escapeHtml(item.id)}">${escapeHtml(item.id)} — ${escapeHtml(item.name)}${archivedLabel}</option>`;
+      }).join('');
+      if (equipment.some(item => item.id === previousValue)) itemSelect.value = previousValue;
     }
 
     function runQuickJump() {
