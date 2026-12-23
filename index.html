@@ -3646,6 +3646,19 @@ function doGet() {
 
     function populateDropdowns() {
       renderCategoryControls();
+      const activeWoSelect = document.getElementById('header-active-wo-select');
+      if (activeWoSelect) {
+        const selectedWoId = activeWoSelect.value;
+        const workOrders = state.workOrders || [];
+        const shopScopedWos = state.shopFilter === 'All'
+          ? workOrders
+          : workOrders.filter(w => w.shop === state.shopFilter);
+        const activeWos = shopScopedWos.filter(w => w.status !== 'Ready / Complete');
+        activeWoSelect.innerHTML = `<option value="">Select Work Order...</option>` + activeWos
+          .map(w => `<option value="${escapeHtml(w.woId)}">${escapeHtml(w.woId)} • ${escapeHtml(w.assetId)}${state.shopFilter === 'All' ? ` — ${escapeHtml(w.shop)}` : ''}</option>`)
+          .join('');
+        if (activeWos.some(w => w.woId === selectedWoId)) activeWoSelect.value = selectedWoId;
+      }
       const wntPktFilter = document.getElementById('wnt-packet-filter');
       if (wntPktFilter) {
         const packets = getShopPackets();
